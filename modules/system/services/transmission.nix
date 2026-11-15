@@ -11,7 +11,7 @@
       incomplete-dir-enabled = false;
       rpc-bind-address = "0.0.0.0";
       rpc-whitelist-enabled = true;
-      rpc-whitelist = "127.0.0.1,192.168.*.*";
+      rpc-whitelist = "127.0.0.1,192.168.*.*,100.106.32.27";
       rpc-host-whitelist-enabled = false;
 
       # new: stop seeding, so Radarr/Sonarr can remove finished torrents
