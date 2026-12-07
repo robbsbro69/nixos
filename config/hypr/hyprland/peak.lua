@@ -49,4 +49,4 @@ hl.animation({ leaf = "border", enabled = true, speed = 6, bezier = "emphasizedD
 hl.animation({ leaf = "fadeShadow", enabled = true, speed = 6, bezier = "emphasizedDecel" })
 hl.animation({ leaf = "fadeDim", enabled = true, speed = 6, bezier = "emphasizedDecel" })
 -- slightly bouncier window pop-in
-hl.animation({ leaf = "windowsIn", enabled = true, speed = 3.5, bezier = "peakPop", style = "popin 85%" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 2, bezier = "peakPop", style = "popin 85%" })

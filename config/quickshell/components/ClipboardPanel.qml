@@ -18,7 +18,7 @@ PanelWindow {
     margins {
     	top: (10) + root.barInsetTop
     	bottom: (root.barInsetBottom + 8)
-    	right: (root.clipboardVisible ? 6 : -420) + root.barInsetRight
+    	right: (root.clipboardVisible ? root.popRight(implicitWidth, screen) : -420) + root.barInsetRight
     }
     implicitWidth: 390
     color: "transparent"

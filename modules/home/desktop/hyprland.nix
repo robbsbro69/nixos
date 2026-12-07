@@ -1,19 +1,11 @@
 {
   pkgs,
   pkgs-unstable,
-  hyprland,
+  hyprimate,
+  hyprscreenshot,
   ...
 }: let
   system = pkgs.stdenv.hostPlatform.system;
-  hctl = "${hyprland.packages.${system}.hyprland}/bin/hyprctl";
-  notify = "${pkgs.libnotify}/bin/notify-send";
-  # SUPER+SHIFT+Space — default layout dwindle <-> scrolling (workspace 4 always scrolls)
-  layout-toggle = pkgs.writeShellScriptBin "layout-toggle" ''
-    st="''${XDG_RUNTIME_DIR:-/tmp}/hypr-layout"
-    if [ "$(cat "$st" 2>/dev/null)" = scrolling ]; then l=dwindle; else l=scrolling; fi
-    ${hctl} eval "hl.config({ general = { layout = '$l' } })" >/dev/null && echo "$l" >"$st"
-    ${notify} -a Layout -t 1500 "Layout: $l"
-  '';
   # Hyprland's own polkit agent (falls back to polkit-gnome if the binary moved)
   polkit-agent = pkgs.writeShellScriptBin "polkit-agent" ''
     for p in ${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent ${pkgs.hyprpolkitagent}/bin/hyprpolkitagent; do
@@ -43,19 +35,23 @@ in {
     package = null;        # system programs.hyprland provides it
     portalPackage = null;  # system provides the matching 1.5.0 portal
   };
+  # Stable path for hl.plugin.load; the package is built against the pinned Hyprland.
+  home.file.".local/share/hypr/hyprimate.so".source =
+    "${hyprimate.packages.${system}.default}/lib/hyprimate.so";
+
   home.packages = with pkgs; [
     hyprlock
     hypridle
     hyprsunset
     hyprpicker
     hyprpolkitagent
+    hyprscreenshot.packages.${system}.default
     awww
     cliphist
     polkit_gnome
     mpvpaper
     polkit-agent
     vidwall
-    layout-toggle
     pulseaudio # only for the pactl command (device names in the focus panel)
   ];
 

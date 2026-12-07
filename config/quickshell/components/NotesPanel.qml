@@ -13,7 +13,7 @@ import QtQuick.Controls
 PanelWindow {
 	id: notesPanel
 	screen: notesPanel.pinnedScreen ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : undefined)
-	visible: true
+	visible: root.notesVisible
 	exclusionMode: ExclusionMode.Ignore
 	anchors { top: true; bottom: true; left: true; right: true }
 	WlrLayershell.namespace: "quickshell-notes"

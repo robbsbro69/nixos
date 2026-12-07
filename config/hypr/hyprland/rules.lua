@@ -12,6 +12,9 @@ hl.window_rule({
 	rounding = 4,
 })
 
+-- Kitty — keep terminal background crisp (no compositor blur)
+hl.window_rule({ match = { class = "^(kitty|scratch-term)$" }, no_blur = true })
+
 -- Screen sharing indicator — float, pin, bottom-center
 hl.window_rule({
 	match = { title = ".*is sharing (a window|your screen).*" },

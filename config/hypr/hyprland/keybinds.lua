@@ -137,7 +137,7 @@ hl.bind("XF86AudioMute", exec("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { d
 -- ── Screenshot ────────────────────────────────────────────────
 hl.bind(
 	mod .. " + S",
-	exec('grim -g "$(slurp)" ~/Pictures/Screenshots_2026/screenshot-$(date +%Y%m%d-%H%M%S).png'),
+	exec("hyprscreenshot -n -o $HOME/Pictures/Screenshots_2026 -f 'screenshot-%Y%m%d-%H%M%S'"),
 	{ description = "Screenshot: Region" }
 )
 

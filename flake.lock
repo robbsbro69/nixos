@@ -33,6 +33,36 @@
         "type": "github"
       }
     },
+    "aquamarine_2": {
+      "inputs": {
+        "hyprutils": [
+          "hyprscreenshot",
+          "hyprutils"
+        ],
+        "hyprwayland-scanner": "hyprwayland-scanner_2",
+        "nixpkgs": [
+          "hyprscreenshot",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796059844,
+        "narHash": "sha256-YI1yrGQs8W6zr5KbK1Z5Ku+jxamDHQYm/35msUEfEWA=",
+        "owner": "hyprwm",
+        "repo": "aquamarine",
+        "rev": "c0010aa18c4fb10a24a369cf7973bb059ac68986",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "aquamarine",
+        "type": "github"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -146,6 +176,60 @@
       "original": {
         "owner": "hyprwm",
         "repo": "hyprgraphics",
+        "type": "github"
+      }
+    },
+    "hyprgraphics_2": {
+      "inputs": {
+        "hyprutils": [
+          "hyprscreenshot",
+          "hyprutils"
+        ],
+        "nixpkgs": [
+          "hyprscreenshot",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795612616,
+        "narHash": "sha256-eC/9lGT6AjkJMhrNAgcOJ30ax/cj5Xww7OwAjAqy9Kg=",
+        "owner": "hyprwm",
+        "repo": "hyprgraphics",
+        "rev": "7bc29738ea7f4cd0b658389b5a0480a191d5ba0e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprgraphics",
+        "type": "github"
+      }
+    },
+    "hyprimate": {
+      "inputs": {
+        "hyprland": [
+          "hyprland"
+        ],
+        "nixpkgs": [
+          "hyprimate",
+          "hyprland",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795644048,
+        "narHash": "sha256-XB5lUHkE+aOgAiM1dRvEC40syK1w42Rj9vj9oPJWD/o=",
+        "owner": "JustinBacher",
+        "repo": "hyprimate",
+        "rev": "9e667f972bf94fd6be33e0158ea3da280e0b134e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "JustinBacher",
+        "repo": "hyprimate",
         "type": "github"
       }
     },
@@ -314,6 +398,61 @@
         "type": "github"
       }
     },
+    "hyprlang_2": {
+      "inputs": {
+        "hyprutils": [
+          "hyprscreenshot",
+          "hyprtoolkit",
+          "hyprutils"
+        ],
+        "nixpkgs": [
+          "hyprscreenshot",
+          "hyprtoolkit",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "hyprtoolkit",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794326859,
+        "narHash": "sha256-iVvM6kj6UM42OZowzr6ludmersAZjO+gXWm4JvUzaOY=",
+        "owner": "hyprwm",
+        "repo": "hyprlang",
+        "rev": "b2aaa231b68616025d61576592f2fb98490a2021",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprlang",
+        "type": "github"
+      }
+    },
+    "hyprscreenshot": {
+      "inputs": {
+        "aquamarine": "aquamarine_2",
+        "hyprgraphics": "hyprgraphics_2",
+        "hyprtoolkit": "hyprtoolkit_2",
+        "hyprutils": "hyprutils_2",
+        "nixpkgs": "nixpkgs_2",
+        "systems": "systems_2"
+      },
+      "locked": {
+        "lastModified": 1796409878,
+        "narHash": "sha256-9AsZhTL99/9WvtCyokceEnfgOIboPCe7U5P4JCQ8iR4=",
+        "owner": "hyprwm",
+        "repo": "hyprscreenshot",
+        "rev": "155ed3a925bc086055c58f84298ad7883d2af4e1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprscreenshot",
+        "type": "github"
+      }
+    },
     "hyprtoolkit": {
       "inputs": {
         "aquamarine": [
@@ -359,6 +498,45 @@
         "type": "github"
       }
     },
+    "hyprtoolkit_2": {
+      "inputs": {
+        "aquamarine": [
+          "hyprscreenshot",
+          "aquamarine"
+        ],
+        "hyprgraphics": [
+          "hyprscreenshot",
+          "hyprgraphics"
+        ],
+        "hyprlang": "hyprlang_2",
+        "hyprutils": [
+          "hyprscreenshot",
+          "hyprutils"
+        ],
+        "hyprwayland-scanner": "hyprwayland-scanner_3",
+        "nixpkgs": [
+          "hyprscreenshot",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796135811,
+        "narHash": "sha256-y52k0xMj0SRvOG2dWI27Tvucuoj6HI5r7kWU4Too5hc=",
+        "owner": "hyprwm",
+        "repo": "hyprtoolkit",
+        "rev": "a543b335fa6fdaf660088af08848ab7bcca3382e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprtoolkit",
+        "type": "github"
+      }
+    },
     "hyprutils": {
       "inputs": {
         "nixpkgs": [
@@ -384,6 +562,31 @@
         "type": "github"
       }
     },
+    "hyprutils_2": {
+      "inputs": {
+        "nixpkgs": [
+          "hyprscreenshot",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795105234,
+        "narHash": "sha256-kKiRZgXXeYmDD0riMalYSHbpHv8741Qm88yVbgmi4Ms=",
+        "owner": "hyprwm",
+        "repo": "hyprutils",
+        "rev": "1bcbf83d34e4679f534ed4fac5ac4d7a683df3d8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprutils",
+        "type": "github"
+      }
+    },
     "hyprwayland-scanner": {
       "inputs": {
         "nixpkgs": [
@@ -392,6 +595,60 @@
         ],
         "systems": [
           "hyprland",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1786464033,
+        "narHash": "sha256-QM8Qe4/L8lpdVN4bgwahmi+jyyc4fisseDMe4afcDxA=",
+        "owner": "hyprwm",
+        "repo": "hyprwayland-scanner",
+        "rev": "62e62c1ca23da17612c6890d4ad2064f575643db",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprwayland-scanner",
+        "type": "github"
+      }
+    },
+    "hyprwayland-scanner_2": {
+      "inputs": {
+        "nixpkgs": [
+          "hyprscreenshot",
+          "aquamarine",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "aquamarine",
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1786464033,
+        "narHash": "sha256-QM8Qe4/L8lpdVN4bgwahmi+jyyc4fisseDMe4afcDxA=",
+        "owner": "hyprwm",
+        "repo": "hyprwayland-scanner",
+        "rev": "62e62c1ca23da17612c6890d4ad2064f575643db",
+        "type": "github"
+      },
+      "original": {
+        "owner": "hyprwm",
+        "repo": "hyprwayland-scanner",
+        "type": "github"
+      }
+    },
+    "hyprwayland-scanner_3": {
+      "inputs": {
+        "nixpkgs": [
+          "hyprscreenshot",
+          "hyprtoolkit",
+          "nixpkgs"
+        ],
+        "systems": [
+          "hyprscreenshot",
+          "hyprtoolkit",
           "systems"
         ]
       },
@@ -492,11 +749,27 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1784160687,
-        "narHash": "sha256-iYL/bixrb6FlHFu/gIuBYzq6c6lM5AAXsXNSWXtIgQc=",
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "4382ed2b7a6839d4280a9b386db49cbc5907414d",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
+        "lastModified": 1796214477,
+        "narHash": "sha256-3bA0YD6HvigPzB3zsjIM2Q7KxflxFDV/+CqQG3n7F08=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "02c2b5b48355961ddce5bb2b7d5dd1a56449ed65",
         "type": "github"
       },
       "original": {
@@ -555,11 +828,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794236368,
-        "narHash": "sha256-kq/fLXHbcBx/pT5/+T5CVSCw7EVyIH+1g3b5d13+ODs=",
+        "lastModified": 1794798455,
+        "narHash": "sha256-4ciCnfuOF+SSnvpWuTDt1wslBHbAg+Jw2JWYYms9JJQ=",
         "ref": "refs/heads/public",
-        "rev": "6c7d2c9580e1342213408a38adc380ef242192eb",
-        "revCount": 1,
+        "rev": "ecc954e9dde75d390137938ecc2f12f49f67866c",
+        "revCount": 5,
         "type": "git",
         "url": "file:///home/alpha/projects/reel"
       },
@@ -571,10 +844,12 @@
     "root": {
       "inputs": {
         "home-manager": "home-manager",
+        "hyprimate": "hyprimate",
         "hyprland": "hyprland",
         "hyprland-plugins": "hyprland-plugins",
+        "hyprscreenshot": "hyprscreenshot",
         "nix-index-database": "nix-index-database",
-        "nixpkgs": "nixpkgs_2",
+        "nixpkgs": "nixpkgs_3",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "quickshell": "quickshell",
         "reel": "reel",
@@ -587,7 +862,7 @@
         "nixpkgs": [
           "nixpkgs"
         ],
-        "systems": "systems_2"
+        "systems": "systems_3"
       },
       "locked": {
         "lastModified": 1792919014,
@@ -619,6 +894,21 @@
       }
     },
     "systems_2": {
+      "locked": {
+        "lastModified": 1689347949,
+        "narHash": "sha256-12tWmuL2zgBgZkdoB6qXZsgJEH9LR3oUgpaQq2RbI80=",
+        "owner": "nix-systems",
+        "repo": "default-linux",
+        "rev": "31732fcf5e8fea42e59c2488ad31a0e651500f68",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default-linux",
+        "type": "github"
+      }
+    },
+    "systems_3": {
       "locked": {
         "lastModified": 1791244623,
         "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",

@@ -19,7 +19,7 @@ PanelWindow {
 	}
 	margins {
 		bottom: root.memPanelVisible ? root.barGapV : -(implicitHeight + 20)
-		right: (typeof root.popRightAt === "function" ? root.popRightAt(popC, implicitWidth, screen) : 6) + root.barInsetRight
+		right: (typeof root.popRightAt === "function" ? root.popRightAt(popC, implicitWidth, screen) : root.popRight(implicitWidth, screen)) + root.barInsetRight
 		top: root.memPanelVisible ? root.barGapV : -(implicitHeight + 20)
 	}
 	property real popC: -1

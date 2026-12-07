@@ -2,7 +2,8 @@
   hardware.nvidia = {
     open = true;
     modesetting.enable = true;
-    powerManagement.enable = false;
+    powerManagement.enable = true;
+    powerManagement.kernelSuspendNotifier = true;
     nvidiaSettings = false;
     prime = {
       offload.enable = true;

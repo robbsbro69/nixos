@@ -171,6 +171,27 @@ border.width: 1
 										font.family: "JetBrainsMono Nerd Font"
 									}
 								}
+								Text {
+									visible: modelData.connected && modelData.battery >= 0
+									Layout.alignment: Qt.AlignVCenter
+									text: {
+										var b = modelData.battery
+										var ic = "󰁹"
+										if (b <= 10) ic = "󰂎"
+										else if (b <= 20) ic = "󰁺"
+										else if (b <= 30) ic = "󰁻"
+										else if (b <= 40) ic = "󰁼"
+										else if (b <= 50) ic = "󰁽"
+										else if (b <= 60) ic = "󰁾"
+										else if (b <= 70) ic = "󰁿"
+										else if (b <= 80) ic = "󰂀"
+										else if (b <= 90) ic = "󰂁"
+										return ic + " " + b + "%"
+									}
+									color: modelData.battery <= 20 ? root.walColor1 : root.walColor8
+									font.pixelSize: 10
+									font.family: "JetBrainsMono Nerd Font"
+								}
 								Rectangle {
 									width: 28
                                     					height: 28

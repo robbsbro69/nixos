@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """metrics.py — one JSON line of CPU/GPU load + temps for the Quickshell bar.
-   Reads sysfs only (never nvidia-smi → never hangs). Finds chips by name, so
-   unstable hwmon numbering across reboots doesn't matter.
+   Reads sysfs for CPU/iGPU and a timeout-guarded nvidia-smi for the dGPU, so
+   it can never hang. Finds chips by name, so unstable hwmon numbering across
+   reboots doesn't matter.
      metrics.py          pill data (cpu/gpu % + temp + vram)
      metrics.py detail   + per-core % and top CPU processes (for the popup)
 """
@@ -25,6 +26,24 @@ def temp(hw, label):
             if v: return round(int(v) / 1000)
     v = read(hw + "/temp1_input")
     return round(int(v) / 1000) if v else None
+
+def nvidia_stats():
+    # The dGPU exposes no sysfs util; nvidia-smi is the only source. `timeout`
+    # inside + subprocess timeout guarantee this can never block the bar.
+    try:
+        import subprocess
+        r = subprocess.run(
+            ["timeout", "1", "nvidia-smi",
+             "--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total,display_active",
+             "--format=csv,noheader,nounits"],
+            capture_output=True, text=True, timeout=2)
+        p = [x.strip() for x in r.stdout.strip().splitlines()[0].split(",")]
+        return {"pct": int(float(p[0])), "temp": int(float(p[1])),
+                "vram_used": round(int(float(p[2]))),
+                "vram_total": round(int(float(p[3]))),
+                "driving": p[4].lower() == "enabled"}
+    except Exception:
+        return None
 
 def cpu_times():
     out = {}
@@ -63,18 +82,29 @@ cpu_hw = find_hwmon("k10temp")
 gpu_hw = find_hwmon("amdgpu")
 cpu_pct, cores = cpu_usage(detail)
 
+# Report whichever GPU is actually working: the external HDMI is wired to the
+# dGPU, the laptop panel to the iGPU. Prefer NVIDIA when it drives a display or
+# is busier, else fall back to the AMD iGPU.
+nv = nvidia_stats()
+amd_pct = int(read(gpu_hw + "/device/gpu_busy_percent") or 0) if gpu_hw else 0
+if nv and (nv["driving"] or nv["pct"] > amd_pct):
+    gpu_pct, gpu_temp = nv["pct"], nv["temp"]
+    vram_used, vram_total = nv["vram_used"], nv["vram_total"]
+elif gpu_hw:
+    gpu_pct, gpu_temp = amd_pct, temp(gpu_hw, "edge") or 0
+    vram_used = round(int(read(gpu_hw + "/device/mem_info_vram_used") or 0) / 2**20)
+    vram_total = round(int(read(gpu_hw + "/device/mem_info_vram_total") or 0) / 2**20)
+else:
+    gpu_pct = gpu_temp = vram_used = vram_total = 0
+
 o = {
     "cpu_pct": cpu_pct,
     "cpu_temp": temp(cpu_hw, "Tctl") or 0,
-    "gpu_pct": int(read(gpu_hw + "/device/gpu_busy_percent") or 0) if gpu_hw else 0,
-    "gpu_temp": temp(gpu_hw, "edge") or 0,
+    "gpu_pct": gpu_pct,
+    "gpu_temp": gpu_temp,
+    "vram_used": vram_used,
+    "vram_total": vram_total,
 }
-if gpu_hw:
-    u = read(gpu_hw + "/device/mem_info_vram_used")
-    t = read(gpu_hw + "/device/mem_info_vram_total")
-    if u and t:
-        o["vram_used"] = round(int(u) / 2**20)
-        o["vram_total"] = round(int(t) / 2**20)
 if detail:
     o["cores"] = cores or []
     o["procs"] = top_procs()

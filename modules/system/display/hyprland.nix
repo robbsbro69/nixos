@@ -1,7 +1,6 @@
 {
   config,
   pkgs,
-  pkgs-unstable,
   hyprland,
   lib,
   ...
@@ -27,7 +26,7 @@
   virtualisation.virtualbox.host = {
     enable = true;
     enableExtensionPack = true;
-    package = pkgs-unstable.virtualbox;
+    package = pkgs.virtualbox;
   };
 
   virtualisation.podman = {

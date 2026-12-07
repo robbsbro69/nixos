@@ -29,6 +29,13 @@
       url = "github:hyprwm/hyprland-plugins";
       inputs.hyprland.follows = "hyprland";
     };
+    hyprimate = {
+      url = "github:JustinBacher/hyprimate";
+      inputs.hyprland.follows = "hyprland";
+    };
+    hyprscreenshot = {
+      url = "github:hyprwm/hyprscreenshot";
+    };
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -47,6 +54,8 @@
     hyprland,
     nix-index-database,
     hyprland-plugins,
+    hyprimate,
+    hyprscreenshot,
     ...
   }: let
     system = "x86_64-linux";
@@ -78,6 +87,8 @@
                 pkgs-unstable
                 hyprland
                 hyprland-plugins
+                hyprimate
+                hyprscreenshot
                 ;
             };
             backupFileExtension = "backup";

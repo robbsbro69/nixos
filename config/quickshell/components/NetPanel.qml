@@ -20,7 +20,7 @@ PanelWindow {
 	}
 	margins {
 		bottom: root.netPanelVisible ? root.barGapV : -(implicitHeight + 20)
-		right: 6 + root.barInsetRight
+		right: root.popRight(implicitWidth, screen) + root.barInsetRight
 		top: root.netPanelVisible ? root.barGapV : -(implicitHeight + 20)
 	}
 	implicitWidth: 440

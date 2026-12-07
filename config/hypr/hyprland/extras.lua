@@ -43,7 +43,7 @@ hl.config({
 	misc = {
 		enable_swallow = true,
 		swallow_regex = "^(kitty)$",
-		swallow_exception_regex = "^(wev|.*scrcpy.*|journal-back|focuscam)$",
+		swallow_exception_regex = "^(wev|.*scrcpy.*|focuscam)$",
 	},
 })
 
@@ -55,11 +55,6 @@ hl.bind(mod .. " + SHIFT + C", exec('c=$(hyprpicker -a -f hex) && notify-send -a
 
 -- ── Video wallpaper (mpvpaper over the normal wallpaper) ──────
 hl.bind(mod .. " + ALT + W", exec("vidwall toggle"), { description = "Video wallpaper on / off" })
-
--- ── Scrolling layout (phase 2) ────────────────────────────────
--- workspace 4 always scrolls; SUPER+SHIFT+Space flips the default layout dwindle ↔ scrolling
-hl.workspace_rule({ workspace = "4", layout = "scrolling" })
-hl.bind(mod .. " + SHIFT + Space", exec("layout-toggle"), { description = "Layout: dwindle ↔ scrolling" })
 
 -- start apps when these workspaces open empty (0.57 replacement for on_created_empty)
 hl.on("workspace.created", function(ws)

@@ -12,9 +12,13 @@ lock)
 	lock
 	;;
 suspend)
-	# lock first so the machine wakes up locked, give hyprlock a moment to draw, then sleep
+	# lock first so the machine wakes up locked, wait for hyprlock to draw, then sleep
 	lock
-	sleep 1
+	for _ in $(seq 1 30); do
+		pidof hyprlock >/dev/null && break
+		sleep 0.1
+	done
+	sleep 0.5
 	systemctl suspend
 	;;
 logout)

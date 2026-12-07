@@ -19,8 +19,9 @@
       ratio-limit-enabled = true;
       idle-seeding-limit = 30;
       idle-seeding-limit-enabled = true;
-      speed-limit-down-enabled = true;
-      speed-limit-down = 3000;
+      # No global download cap; Jarvis throttle profiles are all 0.
+      speed-limit-down-enabled = false;
+      speed-limit-down = 0;
       speed-limit-up-enabled = true;
       speed-limit-up = 300;
       peer-limit-global = 100;

@@ -234,17 +234,6 @@ Item {
 	// notch-style layouts (not i3/xp) are the only ones that draw cava/lyrics/charging anims
 	readonly property bool notchMode: (bar.style !== "i3" && bar.style !== "xp") || bar.vertical
 
-	// ── day-journal indicator (the `journal` command comes from the private config; hidden without it) ──
-	property string journalState: "000"   // running, paused, phone recording
-	Timer {
-		interval: 3000; running: bar.style === "i3" || bar.extrasOpen || bar.recPopOpen; repeat: true; triggeredOnStart: true
-		onTriggered: if (!journalProc.running) journalProc.running = true
-	}
-	Process {
-		id: journalProc
-		command: ["sh", "-c", "command -v journal >/dev/null && journal bar || echo 000"]
-		stdout: StdioCollector { onStreamFinished: bar.journalState = (this.text.trim() || "000") }
-	}
 	function shuffleBgColors() {
 		var pal = [root.walColor5, root.walColor13, root.walColor2, root.walColor4,
 		           root.walColor6, root.walColor12, root.walPeach, root.walColor1]
@@ -468,7 +457,7 @@ Item {
 
 	Process {
 		id: networkProc
-        	command: ["bash", "-c", "wifi=$(nmcli -t -f active,ssid,signal dev wifi 2>/dev/null | grep '^yes' | head -1); if [ -n \"$wifi\" ]; then ssid=$(echo \"$wifi\" | cut -d: -f2); sig=$(echo \"$wifi\" | cut -d: -f3); echo \"1|$ssid|$sig\"; else echo '0||0'; fi; bt='0'; bluetoothctl devices Connected 2>/dev/null | grep -q '^Device' && bt='1'; echo \"bt:$bt\""]
+        	command: ["bash", "-c", "wifi=$(nmcli -t -f active,ssid,signal dev wifi 2>/dev/null | grep '^yes' | head -1); if [ -n \"$wifi\" ]; then ssid=$(echo \"$wifi\" | cut -d: -f2); sig=$(echo \"$wifi\" | cut -d: -f3); echo \"1|$ssid|$sig\"; else echo '0||0'; fi; bt='0'; bluetoothctl devices Connected 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g' | grep -q '^Device' && bt='1'; echo \"bt:$bt\""]
         	stdout: SplitParser {
 			onRead: data => {
 				var line = data.trim()
@@ -558,6 +547,7 @@ Item {
     readonly property real vertLen: vertLoader.item ? vertLoader.item.implicitHeight + 8 : 30
     property bool sep: true                     // divider before this notch (not on the first one)
     property bool pill: false                   // Floating style: this notch gets its own box (music)
+    onHoveredChanged: if (hovered && !bar.vertical) root.notchHoverX = notchRoot.mapToItem(null, notchRoot.width / 2, 0).x   // popalign4
     Rectangle {
         // Islands style: each component in its own rounded box
         visible: (bar.style === "islands" || (bar.style === "floating" && notchRoot.pill)) && notchRoot.width > 0
@@ -671,7 +661,7 @@ Item {
 			onTriggered: i3Layout.clock = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm:ss")
 		}
 		Timer {
-			interval: 5000; running: i3Layout.visible; repeat: true; triggeredOnStart: true
+			interval: 5000; running: i3Layout.visible || memStatNotch.visible; repeat: true; triggeredOnStart: true
 			onTriggered: if (!i3SysProc.running) i3SysProc.running = true
 		}
 		Process {
@@ -698,12 +688,8 @@ Item {
 				visible: false   // launcher icon hidden — use the keybind
 				label: "󱄅"
 				fontFamily: "JetBrainsMono Nerd Font"
-				onLeftClick: { root.activeTab = 0; root.toggleLauncher() }
-				onRightClick: {
-					root.activeTab = 1
-					if (!root.launcherVisible) root.toggleLauncher()
-					else if (!root.wallsLoaded) root.loadWallpapers()
-				}
+				onLeftClick: root.toggleLauncherTab(0)
+				onRightClick: root.toggleLauncherTab(1)
 			}
 		Row {
 			id: i3Ws
@@ -819,15 +805,10 @@ Item {
 				onRightClick: root.toggleJarvisTimeline()
 				onMiddleClick: root.jarvisOpenDashboard()
 			}
-			I3Block {   // REC: red + time = screen recording · green = day journal on · yellow = journal paused · grey = idle
-				readonly property bool jRun: bar.journalState.charAt(0) === "1"
-				readonly property bool jPaused: bar.journalState.charAt(1) === "1"
+			I3Block {   // REC: red + time = screen recording · grey = idle
 				label: root.recording ? "REC " + root.recElapsedText : "REC"
-				tint: root.recording ? i3Layout.bad : !jRun ? "#888888" : jPaused ? i3Layout.degraded : i3Layout.good
+				tint: root.recording ? i3Layout.bad : "#888888"
 				onLeftClick: root.recording ? root.stopRecording() : root.toggleRecordMenu()
-				onRightClick: { bar.sysMeterOpen = false; bar.extrasOpen = false; bar.recPopX = root.i3PopCenter; bar.recPopOpen = !bar.recPopOpen }
-				onMiddleClick: Quickshell.execDetached(["journal", "toggle"])      // pause / resume the journal
-				onScrolled: function(up) { Quickshell.execDetached(["journal", "preview"]) }   // journal camera preview
 			}
 			I3Block {
 				visible: !root.ethConnected
@@ -1072,79 +1053,13 @@ Item {
 		}
 		// end system meter ───────────────
 
-		// any shell panel opening closes the bar's own little popups (cpu meter, extras, REC menu)
+		// any shell panel opening closes the bar's own little popups (cpu meter, extras)
 		// (and the other way round: opening one of those closes the shell panels) — only one thing open at a time
 		readonly property string openPanels: root.popupFlags.filter(function(f) { return !!root[f] }).join(",")
-		onOpenPanelsChanged: if (openPanels !== "") { bar.sysMeterOpen = false; bar.extrasOpen = false; bar.recPopOpen = false }
+		onOpenPanelsChanged: if (openPanels !== "") { bar.sysMeterOpen = false; bar.extrasOpen = false }
 		function closeShellPanels() { root.popupFlags.forEach(function(f) { if (root[f]) root[f] = false }) }
-		onSysMeterOpenChanged: if (sysMeterOpen) { bar.extrasOpen = false; bar.recPopOpen = false; bar.closeShellPanels() }
-		onExtrasOpenChanged: if (extrasOpen) { bar.sysMeterOpen = false; bar.recPopOpen = false; bar.closeShellPanels() }
-		onRecPopOpenChanged: if (recPopOpen) { bar.sysMeterOpen = false; bar.extrasOpen = false; bar.closeShellPanels() }
-
-		// ── REC menu: right-click REC (i3) — day journal + screen recorder ──
-		property bool recPopOpen: false
-		property real recPopX: 0
-		function recAction(k) {
-			if (k === "journal") Quickshell.execDetached(["sh", "-c", "systemctl --user is-active -q journal && journal toggle || systemctl --user start journal"])
-			else if (k === "preview") Quickshell.execDetached(["journal", "preview"])
-			else if (k === "peek") { bar.recPopOpen = false; Quickshell.execDetached(["kitty", "--class", "scratch-term", "-e", "journal", "peek"]) }
-			else if (k === "screen") { bar.recPopOpen = false; root.recording ? root.stopRecording() : root.toggleRecordMenu() }
-		}
-		PopupWindow {
-			id: recPop
-			anchor.window: bar
-			anchor.rect: Qt.rect(Math.round(bar.recPopX - 130), bar.barPosition === "top" ? bar.height + 8 : -(implicitHeight + 8), 1, 1)
-			implicitWidth: 260
-			implicitHeight: recCol.implicitHeight + 24
-			visible: bar.recPopOpen && !bar.vertical
-			color: "transparent"
-			HoverHandler { id: recHH }
-			Connections { target: recHH; function onHoveredChanged() { if (!recHH.hovered && bar.recPopOpen) recClose.restart(); else recClose.stop() } }
-			Timer { id: recClose; interval: 500; onTriggered: if (!recHH.hovered) bar.recPopOpen = false }
-			Rectangle {
-				anchors.fill: parent
-				radius: 16
-				color: Qt.rgba(root.walBackground.r, root.walBackground.g, root.walBackground.b, 0.98)
-				border.width: 1
-				border.color: Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, 0.40)
-				Column {
-					id: recCol
-					anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-					spacing: 2
-					Repeater {
-						model: {
-							var js = bar.journalState
-							var jr = js.charAt(0) === "1", jp = js.charAt(1) === "1", jc = js.charAt(2) === "1"
-							var rows = [
-								{ k: "journal", ic: jr && !jp ? "󰑊" : "󰏤", nm: "Day journal",
-								  v: !jr ? "off · start" : jp ? "paused · resume" : (jc ? "recording · pause" : "no cam · pause"),
-								  c: !jr ? "#888888" : jp ? "#f9e2af" : "#a6e3a1" }
-							]
-							if (jr && !jp) rows.push({ k: "preview", ic: "󰄀", nm: "Journal camera", v: "show / hide", c: root.walColor8 })
-							if (jr) rows.push({ k: "peek", ic: "󰕧", nm: "Today so far", v: "build & play", c: root.walColor8 })
-							rows.push({ k: "screen", ic: "󰻃", nm: "Screen recorder", v: root.recording ? "stop " + root.recElapsedText : "open", c: root.recording ? "#f38ba8" : root.walColor8 })
-							return rows
-						}
-						delegate: Rectangle {
-							required property var modelData
-							width: recCol.width
-							height: 30
-							radius: 8
-							color: recRowMA.containsMouse ? root.hover(0.08) : "transparent"
-							Text { anchors.left: parent.left; anchors.leftMargin: 8; anchors.verticalCenter: parent.verticalCenter
-								text: modelData.ic + "  " + modelData.nm; color: root.walForeground
-								font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-							Text { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter
-								text: modelData.v; color: modelData.c
-								font.pixelSize: 12; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-							MouseArea { id: recRowMA; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-								onClicked: bar.recAction(modelData.k) }
-						}
-					}
-				}
-			}
-		}
-		// end REC menu ───────────────
+		onSysMeterOpenChanged: if (sysMeterOpen) { bar.extrasOpen = false; bar.closeShellPanels() }
+		onExtrasOpenChanged: if (extrasOpen) { bar.sysMeterOpen = false; bar.closeShellPanels() }
 
 		// ── extras popup: right-click the clipboard icon (non-i3 styles get what the i3 blocks show) ──
 		property bool extrasOpen: false
@@ -1153,8 +1068,6 @@ Item {
 			if (k === "cpu") { root.i3PopCenter = bar.extrasX; bar.extrasOpen = false; bar.sysMeterOpen = true }
 			else if (k === "mem") { bar.extrasOpen = false; root.toggleMemPanel() }
 			else if (k === "disk") { bar.extrasOpen = false; root.toggleDiskPanel() }
-			else if (k === "journal") Quickshell.execDetached(["journal", "toggle"])
-			else if (k === "preview") Quickshell.execDetached(["journal", "preview"])
 		}
 		Timer {   // memory / disk numbers come from the i3 status helper — refresh them while the popup is open
 			interval: 5000; running: bar.extrasOpen; repeat: true; triggeredOnStart: true
@@ -1183,17 +1096,12 @@ Item {
 					spacing: 2
 					Repeater {
 						model: {
-							var js = bar.journalState
-							var jr = js.charAt(0) === "1", jp = js.charAt(1) === "1", jc = js.charAt(2) === "1"
 							var t = bar.cpuTemp
-							var rows = [
+							return [
 								{ k: "cpu", ic: "󰻠", nm: "CPU", v: bar.cpuPct + "%  ·  " + t + "°C", c: t >= 85 ? "#f38ba8" : t >= 72 ? "#f9e2af" : "#a6e3a1" },
 								{ k: "mem", ic: "󰍛", nm: "Memory", v: i3Layout.mem + " used", c: root.walForeground },
 								{ k: "disk", ic: "󰋊", nm: "Disk", v: i3Layout.disk + " used", c: root.walForeground }
 							]
-							if (jr) rows.push({ k: "journal", ic: jp ? "󰏤" : "󰑊", nm: "Journal", v: jp ? "paused" : (jc ? "recording" : "no cam"), c: (jp || !jc) ? "#f9e2af" : "#a6e3a1" })
-							if (jr && !jp) rows.push({ k: "preview", ic: "󰄀", nm: "Journal preview", v: "show / hide", c: root.walColor8 })
-							return rows
 						}
 						delegate: Rectangle {
 							required property var modelData
@@ -1417,14 +1325,9 @@ Item {
                     			acceptedButtons: Qt.LeftButton | Qt.RightButton
                     			onClicked: function(mouse) {
 						if (mouse.button === Qt.RightButton) {
-							root.activeTab = 1
-							if (!root.launcherVisible) root.toggleLauncher()
-							else { 
-								root.activeTab = 1; if (!root.wallsLoaded) root.loadWallpapers() 
-							}
+							root.toggleLauncherTab(1)
 						} else {
-							root.activeTab = 0
-							root.toggleLauncher()
+							root.toggleLauncherTab(0)
 						}
 					}
 				}
@@ -2387,14 +2290,6 @@ Notch {
 								} 
 							}
 						}
-						Text {   // live download speed (netmon); middle-click the notch for the NET panel
-							anchors.verticalCenter: parent.verticalCenter
-							visible: (root.netLive || {}).ts !== undefined
-							text: "↓" + root.fmtRate((root.netLive || {}).down)
-							color: root.walColor8
-							font.pixelSize: 10
-							font.family: "JetBrainsMono Nerd Font"
-						}
 						Text {
 							anchors.verticalCenter: parent.verticalCenter
 							text: bar.btConnected ? "󰂱" : "󰂲"
@@ -2423,6 +2318,109 @@ Notch {
 						root.toggleNetPanel()
 						else
 						root.toggleWifi()
+					}
+				}
+			}
+			Notch {   // live internet speed (netmon)
+				id: netStatNotch
+				visible: bar.style !== "minimal"
+				natWidth: visible ? netStatNotchRow.width + Math.round(bar.pad * 0.6) : 0
+				readonly property var nl: root.netLive || ({})
+				readonly property bool ok: nl.ts !== undefined && (Date.now() / 1000 - nl.ts) < 10
+				vert: Component {
+					Column {
+						spacing: 1
+						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰛳"; color: netStatNotch.ok ? root.walColor2 : root.walColor8; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
+						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓" + root.fmtRate(netStatNotch.nl.down); color: netStatNotch.ok ? root.walForeground : root.walColor8; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
+					}
+				}
+				hovered: netStatNotchMA.containsMouse
+				tooltip: netStatNotch.ok ? "↓ " + root.fmtRate(netStatNotch.nl.down) + "/s  ↑ " + root.fmtRate(netStatNotch.nl.up) + "/s · click: per-app / per-site" : "netmon not running"
+				Item {
+					anchors.fill: parent
+					Row {
+						id: netStatNotchRow
+						anchors.centerIn: parent
+						spacing: 3
+						Text { anchors.verticalCenter: parent.verticalCenter; text: "󰛳"; color: netStatNotch.ok ? root.walColor2 : root.walColor8; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+						Text { anchors.verticalCenter: parent.verticalCenter; text: "↓" + root.fmtRate(netStatNotch.nl.down); color: netStatNotch.ok ? root.walForeground : root.walColor8; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font"
+							width: Math.max(implicitWidth, 34); horizontalAlignment: Text.AlignLeft }   // fixed min width → bar doesn't jiggle as numbers change
+					}
+				}
+				MouseArea {
+					id: netStatNotchMA
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					onClicked: { root.i3PopCenter = netStatNotch.mapToItem(null, netStatNotch.width / 2, 0).x; root.toggleNetPanel() }
+				}
+			}
+			Notch {   // CPU % — colour = temperature
+				id: cpuStatNotch
+				visible: bar.style !== "minimal"
+				natWidth: visible ? cpuStatNotchRow.width + Math.round(bar.pad * 0.6) : 0
+				readonly property color tint: bar.cpuTemp >= 85 ? root.walColor1 : bar.cpuTemp >= 72 ? root.walColor4 : root.walColor13
+				vert: Component {
+					Column {
+						spacing: 1
+						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰻠"; color: cpuStatNotch.tint; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
+						Text { anchors.horizontalCenter: parent.horizontalCenter; text: bar.cpuPct + ""; color: cpuStatNotch.tint; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
+					}
+				}
+				hovered: cpuStatNotchMA.containsMouse
+				tooltip: "CPU " + bar.cpuPct + "% · " + bar.cpuTemp + "°C · click: system meter"
+				Item {
+					anchors.fill: parent
+					Row {
+						id: cpuStatNotchRow
+						anchors.centerIn: parent
+						spacing: 3
+						Text { anchors.verticalCenter: parent.verticalCenter; text: "󰻠"; color: cpuStatNotch.tint; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+						Text { anchors.verticalCenter: parent.verticalCenter; text: bar.cpuPct + "%"; color: cpuStatNotch.tint; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font"
+							width: Math.max(implicitWidth, 22); horizontalAlignment: Text.AlignLeft }   // fixed min width → bar doesn't jiggle as numbers change
+					}
+				}
+				MouseArea {
+					id: cpuStatNotchMA
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					onClicked: { root.i3PopCenter = cpuStatNotch.mapToItem(null, cpuStatNotch.width / 2, 0).x; bar.sysMeterOpen = !bar.sysMeterOpen }
+				}
+			}
+			Notch {   // memory used
+				id: memStatNotch
+				visible: bar.style !== "minimal"
+				natWidth: visible ? memStatNotchRow.width + Math.round(bar.pad * 0.6) : 0
+				vert: Component {
+					Column {
+						spacing: 1
+						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰍛"; color: root.walColor5; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
+						Text { anchors.horizontalCenter: parent.horizontalCenter; text: i3Layout.mem.replace("%", ""); color: root.walColor5; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
+					}
+				}
+				hovered: memStatNotchMA.containsMouse
+				tooltip: "Memory " + i3Layout.mem + " · Disk " + i3Layout.disk + " · click: memory · right-click: drives"
+				Item {
+					anchors.fill: parent
+					Row {
+						id: memStatNotchRow
+						anchors.centerIn: parent
+						spacing: 3
+						Text { anchors.verticalCenter: parent.verticalCenter; text: "󰍛"; color: root.walColor5; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
+						Text { anchors.verticalCenter: parent.verticalCenter; text: i3Layout.mem; color: root.walColor5; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font"
+							width: Math.max(implicitWidth, 22); horizontalAlignment: Text.AlignLeft }   // fixed min width → bar doesn't jiggle as numbers change
+					}
+				}
+				MouseArea {
+					id: memStatNotchMA
+					anchors.fill: parent
+					hoverEnabled: true
+					cursorShape: Qt.PointingHandCursor
+					acceptedButtons: Qt.LeftButton | Qt.RightButton
+					onClicked: function(mouse) {
+						root.i3PopCenter = memStatNotch.mapToItem(null, memStatNotch.width / 2, 0).x
+						if (mouse.button === Qt.RightButton) root.toggleDiskPanel(); else root.toggleMemPanel()
 					}
 				}
 			}
@@ -2809,7 +2807,7 @@ Notch {
 					acceptedButtons: Qt.LeftButton | Qt.RightButton
 					onClicked: function(mouse) {
 						if (root.recording && mouse.button === Qt.LeftButton) root.stopRecording()
-						else root.toggleRecordMenu()
+						else { var cx = recNotch.mapToItem(null, recNotch.width / 2, 0).x; root.notchHoverX = cx; root.i3PopCenter = cx; root.toggleRecordMenu() }
 					}
 				}
 			}
@@ -2838,7 +2836,7 @@ Notch {
 			Notch {
 				natWidth: bar.iconW
       				hovered: clipMA.containsMouse
-      				tooltip: "Clipboard · right-click: system & journal"
+      				tooltip: "Clipboard · right-click: system"
 				Item {
 					anchors.fill: parent
 					Text {
@@ -2856,7 +2854,7 @@ Notch {
           				cursorShape: Qt.PointingHandCursor
           				acceptedButtons: Qt.LeftButton | Qt.RightButton
 					onClicked: function(mouse) {
-						if (mouse.button === Qt.RightButton) {   // right-click: system + journal extras (same things the i3 style shows)
+						if (mouse.button === Qt.RightButton) {   // right-click: system extras (same things the i3 style shows)
 							bar.sysMeterOpen = false
 							bar.extrasX = clipMA.mapToItem(null, clipMA.width / 2, 0).x
 							bar.extrasOpen = !bar.extrasOpen

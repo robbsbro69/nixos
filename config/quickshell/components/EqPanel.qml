@@ -21,7 +21,7 @@ PanelWindow {
 	}
 	margins {
 		bottom: root.eqVisible ? root.barGapV : -(implicitHeight + 20)
-		right: (6) + root.barInsetRight
+		right: (root.popRight(implicitWidth, screen)) + root.barInsetRight
 		top: root.eqVisible ? root.barGapV : -(implicitHeight + 20)
 	}
 	implicitWidth: 470
@@ -175,7 +175,7 @@ PanelWindow {
 		Flow {
 			Layout.fillWidth: true
 			spacing: 6
-			visible: blk.list.length > 1
+			visible: blk.list.length >= 1
 			Repeater {
 				model: blk.list
 				delegate: Rectangle {

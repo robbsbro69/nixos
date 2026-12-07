@@ -55,7 +55,7 @@ https://github.com/user-attachments/assets/370773de-65d8-40f3-ad4d-80987ba59b45
 | Media server  | Jellyfin, Transmission                                  |
 | Notifications | own Python D-Bus daemon → Quickshell                                    |
 | Audio         | PipeWire + WirePlumber                                                  |
-| DNS           | systemd-resolved, DNS-over-TLS, DNSSEC                                  |
+| DNS           | systemd-resolved, per-link DHCP DNS, AdGuard via the Pi                 |
 | Remote        | Tailscale, NFS                                                          |
 | AI            | opencode (unstable)                                                     |
 | Font          | JetBrainsMono Nerd Font                                                 |
@@ -165,11 +165,10 @@ Every block keeps its click / scroll actions (the `NET` block opens the network 
 
 ## Panels
 
-All panels slide in from their edge, take keyboard focus, and close with `Esc`.
+Most panels slide in from their edge, take keyboard focus, and close with `Esc`. The launcher / wallpaper picker opens as a centered popup.
 
 - **Dashboard** — avatar, power row (poweroff / reboot / lock / suspend / logout), night light (scroll for 1500–6500 K) and light/dark toggles, battery, CPU / RAM / disk rings, volume and brightness sliders, clock.
-- **Launcher** — usage-sorted apps, plus a wallpaper tab.
-- **Wallpaper carousel** — `Super+W` opens a skewed, cover-flow strip of `~/wallpapers`. The directory is re-read every time it opens, so new images appear immediately. `←` / `→`, `h` / `l`, scroll or drag to browse, `Enter` or click the centre card to apply, `Esc` (or click outside) to close; clicking a side card jumps to it. The old grid picker is still available via `qs ipc call wallpaper grid`.
+- **Launcher / command palette / wallpaper picker** — a centered 800×560 popup used for both. `Super+D` opens the app launcher (usage-sorted); type `/` for the command palette: `/nix <pkg>` (search executables via nix-index and run with `comma`), `/calc <expr>` (copy the result), `/files <name>` (fd → open), `/windows <title>` (focus a Hyprland window), `/web <query>` (DuckDuckGo, or open a URL). `Tab` completes a command, `Enter` acts, `Esc` or clicking outside closes. `Super+W` opens the wallpaper picker (thumbnail grid of `~/wallpapers` and its subfolders, re-read every time it opens); **All** shows everything, the dropdown filters to one folder (`good`, `nixos`, `sketchy`, `human`, or **Uncategorized** for root-level images), and the search box narrows within the selection. `←` / `→` / `↑` / `↓` navigate, `Enter` applies.
 - **Music** — opens right under the music component in the bar. Title, artist, seek bar, controls on a live cava backdrop; dancing GIF or draggable vinyl; player picker (Auto or a pinned MPRIS player).
 - **Sticky notes** — a floating note you **drag anywhere** by its header (position remembered). Tabs, six paper colours, autosave to `~/.local/share/quickshell/notes.json` (outside the repo). Stays open while you use other panels. `Ctrl+N` new · `Ctrl+W` delete · `Ctrl+Tab` switch.
 - **Screen recorder** — full screen, a specific monitor, or a `slurp` region, with a **Sound** switch: laptop audio · laptop + mic · off. Uses [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/) (hardware encoding, 60 fps), records to `.mkv` so nothing is lost if it crashes, then remuxes to `.mp4` in `~/Videos/screen-recordings/`. Audio is encoded as **AAC** (`-C aac` for wf-recorder, `-k h264 -ac aac` for gpu-screen-recorder), so finished clips upload straight to X / Twitter. A watchdog saves and notifies if the recorder stalls; stop always works. Also `config/scripts/record.sh full|output NAME|region|stop|toggle|status`, log in `~/.cache/qs-record.log`. The `record-external.sh` / `record-laptop.sh` / `record-region.sh` shortcuts use `wf-recorder -C aac` too.
@@ -248,7 +247,7 @@ Colours come from official palettes defined once in `shell.qml` (`palettes`, exp
 
 The rest of the desktop is Catppuccin Mocha Pink: GTK, SDDM, Plymouth, Spicetify, Zen, Starship, Yazi, rmpc, mpv, fzf. Hyprland runs `wal --theme catppuccin-mocha-pink` at startup for the pywal templates. The light/dark toggle also flips the desktop colour-scheme hint and the GTK3 theme via `config/scripts/theme.sh`.
 
-Wallpapers live in `~/wallpapers/`. Picking one runs `awww img` with a transition, links it as `~/wallpapers/current` and writes a blurred copy for hyprlock. `Super+W` opens the carousel; `Super+Shift+W` plays a shuffled queue.
+Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories in the picker (`good/`, `nixos/`, `sketchy/`, `human/`, …); images at the top level show up under **Uncategorized**. Picking one runs `awww img` with a transition, links it as `~/wallpapers/current` and writes a blurred copy for hyprlock. `Super+W` opens the wallpaper picker; `Super+Shift+W` plays a shuffled queue across every folder. For a single category, run `~/.config/scripts/random-wallpaper.sh <category>` (e.g. `random-wallpaper.sh nixos`).
 
 ---
 
@@ -263,7 +262,7 @@ Hyprland is pinned to the `v0.57.2` tag in `flake.nix`, and the whole config is 
 - **Startup** — ssh-add, `awww-daemon`, pywal, night light restore, hypridle, cliphist watchers, polkit agent, Quickshell.
 - **Idle** — dim at 4 min, lock at 8 min, screen off at 8.5 min.
 - **Gestures** — 3-finger vertical: switch workspace · 3-finger horizontal: scroll-move · 4-finger pinch out / in: fullscreen on / off.
-- **Extras** — `extras.lua` adds a drop-down terminal scratchpad (`Super+backtick`), a general scratchpad (`Super+Z`), tabbed window groups (`Super+G`, `Super+period` / `Super+comma`), terminal swallow, a colour picker (`Super+Shift+C`), a video-wallpaper toggle via `mpvpaper` (`Super+Alt+W`) and the dwindle ↔ scrolling layout switch (`Super+Shift+Space`). Workspace 4 always uses the scrolling layout.
+- **Extras** — `extras.lua` adds a drop-down terminal scratchpad (`Super+backtick`), a general scratchpad (`Super+Z`), tabbed window groups (`Super+G`, `Super+period` / `Super+comma`), terminal swallow, a colour picker (`Super+Shift+C`) and a video-wallpaper toggle via `mpvpaper` (`Super+Alt+W`).
 - **Rules**
   - Zen → workspace 1, Obsidian → 2, Spotify → 3 (silent, no focus steal)
   - Picture-in-Picture: floating, pinned, aspect-locked, bottom-right at ¼ size
@@ -308,7 +307,7 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 | Keys                                   | Action                              |
 | -------------------------------------- | ----------------------------------- |
 | `Super+Return`                         | Kitty                               |
-| `Super+D` / `Super+W`                  | Launcher / wallpaper carousel       |
+| `Super+D` / `Super+W`                  | Launcher / wallpaper picker         |
 | `Super+Shift+W`                        | Next shuffled wallpaper             |
 | `Super+A`                              | Dashboard                           |
 | `Super+M`                              | Music panel                         |
@@ -321,7 +320,7 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 | `Super+Shift+R`                        | Screen recorder menu                |
 | `Super+R` / `Super+Alt+R` / `Super+Ctrl+R` | Record external / laptop / region |
 | `Super+Tab`                            | Workspace overview                  |
-| `Super+S`                              | Region screenshot                   |
+| `Super+S`                              | Region screenshot (annotate/copy/save) |
 | `Super+X`                              | Lock                                |
 | `Super+Q` / `F` / `T`                  | Close / fullscreen / float          |
 | `Super+H J K L` (arrows, `[` `]`)      | Focus                               |
@@ -336,7 +335,6 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 | `Super+Shift+G` / `Super+Ctrl+G`       | Pull window out of group / lock group |
 | `Super+Shift+C`                        | Pick a colour from the screen       |
 | `Super+Alt+W`                          | Video wallpaper on / off            |
-| `Super+Shift+Space`                    | Layout dwindle ↔ scrolling          |
 | `Super+Shift+E`                        | Exit Hyprland                       |
 
 ---
@@ -344,9 +342,11 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 ## IPC
 
 ```bash
-qs ipc call launcher | wallpaper | dashboard | music | notifcenter | clipboard toggle
+qs ipc call launcher     toggle | apps | wallpapers
+qs ipc call launcher     query "<text>"   # open with a prefilled command, e.g. "/calc "
+qs ipc call wallpaper | dashboard | music | notifcenter | clipboard toggle
 qs ipc call calendar | wifi | bluetooth | notes | overview | eq | screentime | net | disk | mem toggle
-qs ipc call wallpaper    grid            # old grid picker (toggle opens the carousel)
+qs ipc call wallpaper    grid            # alias for opening the wallpaper picker
 qs ipc call record       menu | full | region | stop
 qs ipc call pomodoro     toggle | startPause | reset | skip
 qs ipc call pomozen      on | off | toggle

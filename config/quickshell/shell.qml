@@ -80,13 +80,36 @@ ShellRoot {
 	// Inset cards / hover tints that read correctly on both dark and light panels
 	// i3 style: popups open under the block that was clicked (Bar.qml sets i3PopCenter)
 	property real i3PopCenter: -1
+	// non-i3 styles: where the mouse last was over a bar notch; copied into i3PopCenter when a panel opens
+	property real notchHoverX: -1
+	function _popSnap(open) { if (open && barStyle !== "i3" && !barVertical && notchHoverX >= 0) i3PopCenter = notchHoverX }
+	Connections {   // popalign4
+		target: root
+		function onBtVisibleChanged() { root._popSnap(root.btVisible) }
+		function onCalendarVisibleChanged() { root._popSnap(root.calendarVisible) }
+		function onClipboardVisibleChanged() { root._popSnap(root.clipboardVisible) }
+		function onClockPanelVisibleChanged() { root._popSnap(root.clockPanelVisible) }
+		function onDashboardVisibleChanged() { root._popSnap(root.dashboardVisible) }
+		function onDiskPanelVisibleChanged() { root._popSnap(root.diskPanelVisible) }
+		function onEqVisibleChanged() { root._popSnap(root.eqVisible) }
+		function onJarvisTimelineVisibleChanged() { root._popSnap(root.jarvisTimelineVisible) }
+		function onJarvisVisibleChanged() { root._popSnap(root.jarvisVisible) }
+		function onMemPanelVisibleChanged() { root._popSnap(root.memPanelVisible) }
+		function onNetPanelVisibleChanged() { root._popSnap(root.netPanelVisible) }
+		function onNotesVisibleChanged() { root._popSnap(root.notesVisible) }
+		function onNotifCenterVisibleChanged() { root._popSnap(root.notifCenterVisible) }
+		function onPomoVisibleChanged() { root._popSnap(root.pomoVisible) }
+		function onRecordMenuVisibleChanged() { root._popSnap(root.recordMenuVisible) }
+		function onScreenTimeVisibleChanged() { root._popSnap(root.screenTimeVisible) }
+		function onWifiVisibleChanged() { root._popSnap(root.wifiVisible) }
+	}
 	function popRightAt(c, w, scr) {
-		if (barStyle !== "i3" || c < 0) return 6
+		if (barVertical || c < 0) return 6
 		var sw = scr ? scr.width : 1920
 		return Math.max(6, Math.min(sw - w - 6, sw - c - w / 2))
 	}
 	function popRight(w, scr) {
-		if (barStyle !== "i3" || i3PopCenter < 0) return 6
+		if (barVertical || i3PopCenter < 0) return 6
 		var sw = scr ? scr.width : 1920
 		return Math.max(6, Math.min(sw - w - 6, sw - i3PopCenter - w / 2))
 	}
@@ -394,6 +417,19 @@ ShellRoot {
 	property string jarvisError: ""
 	property real jarvisSyncedAt: 0
 	property bool jarvisBusy: false
+	// tiny notch status block (/api/notch.json): downloads, releases, reminder, focus
+	property var jarvisNotchData: null
+	property bool jarvisNotchOnline: false
+	property string jarvisNotchError: ""
+	property real jarvisNotchSyncedAt: 0
+	property bool jarvisStatus: true           // show the status block in the panel
+	readonly property bool jarvisNotchActive: {
+		if (root.pomoRunning) return true
+		var d = root.jarvisNotchData
+		if (!d) return false
+		if ((d.downloads || []).length > 0) return true
+		return !!(d.pomodoro && d.pomodoro.running)
+	}
 	property bool jarvisAlerts: false          // desktop notifications too (Telegram always gets them)
 	property bool jarvisPrimed: false
 	property string jarvisMsg: ""
@@ -450,14 +486,150 @@ ShellRoot {
 	property var notificationHistory: []
 	property var appUsage: ({})
 
+	// ── Launcher: slash commands / modes ─────────────────────────────────
+	readonly property var launcherCommands: [
+		{ cmd: "apps",    aliases: ["a"],        desc: "App launcher",              arg: "" },
+		{ cmd: "wall",    aliases: ["wp"],       desc: "Wallpaper picker",          arg: "" },
+		{ cmd: "nix",     aliases: ["n"],        desc: "Search & run a nix package", arg: "<package>" },
+		{ cmd: "calc",    aliases: ["c", "="],   desc: "Calculate an expression",   arg: "<expr>" },
+		{ cmd: "files",   aliases: ["f"],        desc: "Find and open a file",      arg: "<name>" },
+		{ cmd: "windows", aliases: ["win"],      desc: "Switch to an open window",  arg: "<title>" },
+		{ cmd: "web",     aliases: ["search"],   desc: "Search the web or open a URL", arg: "<query>" },
+		{ cmd: "help",    aliases: ["h"],        desc: "List all commands",         arg: "" }
+	]
+	property string launcherMode: "apps"        // apps|command|url|nix|calc|files|windows|web
+	property string launcherQuery: ""
+	property string launcherCommand: ""
+	property var nixResults: []
+	property var fileResults: []
+	property var windowResults: []
+	property string calcResult: ""
+	property string calcExpr: ""
+	property string webURL: ""
+	property bool nixSearching: false
+	property bool fileSearching: false
+
+	signal launcherTextRequested(string text)
+
+	readonly property string launcherModeIcon: {
+		switch (launcherMode) {
+			case "nix":     return "󰏖"
+			case "calc":    return "󰃬"
+			case "files":   return "󰈔"
+			case "windows": return "󰖲"
+			case "web":     return "󰖟"
+			case "url":     return "󰖟"
+			case "command": return "󰘳"
+			default:        return "󰍉"
+		}
+	}
+	readonly property string launcherPlaceholder: {
+		switch (launcherMode) {
+			case "nix":     return "Search nix packages (runs via comma)…"
+			case "calc":    return "Expression, e.g. 2*(3+4) or sqrt(2)"
+			case "files":   return "Search files under ~ …"
+			case "windows": return "Switch to a window…"
+			case "web":     return "Search the web or paste a URL…"
+			case "url":     return "Press ↵ to open this URL"
+			case "command": return "Type a command — / to list all"
+			default:        return "Search apps…   (type / for commands)"
+		}
+	}
+	readonly property string launcherActionHint: {
+		switch (launcherMode) {
+			case "calc":    return "↵ copy"
+			case "files":   return "↵ open"
+			case "windows": return "↵ focus"
+			case "web":
+			case "url":     return "↵ open"
+			case "nix":     return "↵ run"
+			case "command": return "↵ select"
+			default:        return "↵ launch"
+		}
+	}
+	readonly property string launcherEmptyText: {
+		switch (launcherMode) {
+			case "command": return "No matching command — type / to list everything"
+			case "nix":     return nixSearching ? "Searching nix packages…" : "No matches — ↵ still runs it via comma"
+			case "files":   return fileSearching ? "Searching files…" : "No files found"
+			case "windows": return "No windows match"
+			case "calc":    return calcExpr.length ? "Invalid expression" : "Type an expression, e.g. 2*(3+4)"
+			case "web":     return "Type a search query"
+			default:        return "No apps found"
+		}
+	}
+
+	readonly property var launcherResults: {
+		if (launcherMode === "apps") {
+			var apps = filteredApps
+			var out = []
+			for (var i = 0; i < apps.length; i++) {
+				var a = apps[i]
+				out.push({ kind: "app", name: a.name, sub: a.exec, icon: a.icon, exec: a.exec })
+			}
+			return out
+		}
+		if (launcherMode === "command") return launcherCommandResults
+		if (launcherMode === "nix") return nixResults
+		if (launcherMode === "files") return fileResults
+		if (launcherMode === "windows") return filteredWindows
+		if (launcherMode === "calc") {
+			if (calcResult === "") return []
+			return [{ kind: "calc", name: "= " + calcResult, sub: calcExpr, icon: "accessories-calculator", copy: calcResult }]
+		}
+		if (launcherMode === "web" || launcherMode === "url") {
+			if (webURL === "") return []
+			var label = launcherMode === "url"
+				? "Open " + launcherQuery
+				: (launcherQuery.length ? "Search \"" + launcherQuery + "\"" : "Open URL")
+			return [{ kind: "web", name: label, sub: webURL, icon: "applications-internet", url: webURL }]
+		}
+		return []
+	}
+
+	readonly property var launcherCommandResults: {
+		var q = ("" + launcherQuery).toLowerCase()
+		var out = []
+		for (var i = 0; i < launcherCommands.length; i++) {
+			var c = launcherCommands[i]
+			var names = [c.cmd].concat(c.aliases)
+			var hit = q === ""
+			for (var j = 0; j < names.length; j++) {
+				if (names[j].indexOf(q) === 0) { hit = true; break }
+			}
+			if (!hit) continue
+			out.push({
+				kind: "command",
+				name: "/" + c.cmd,
+				sub: c.desc + (c.arg ? "   " + c.arg : ""),
+				icon: "application-x-executable",
+				cmd: c.cmd,
+				needArg: c.arg !== ""
+			})
+		}
+		return out
+	}
+
+	readonly property var filteredWindows: {
+		var q = ("" + launcherQuery).toLowerCase()
+		var out = []
+		for (var i = 0; i < windowResults.length; i++) {
+			var w = windowResults[i]
+			if (q !== "" && w.name.toLowerCase().indexOf(q) < 0 && w.sub.toLowerCase().indexOf(q) < 0) continue
+			out.push(w)
+		}
+		return out
+	}
+
 	property var filteredApps: {
 		var source = appList
 		var usage = appUsage
-		if (searchTerm !== "") {
+		var q = ("" + searchTerm).toLowerCase()
+		if (q !== "" && searchTerm.charAt(0) !== "/") {
 			var result = []
 			for (var i = 0; i < source.length; i++) {
 				var entry = source[i]
-				if (entry.name.toLowerCase().includes(searchTerm) || entry.exec.toLowerCase().includes(searchTerm))
+				if (entry.name.toLowerCase().includes(q) || entry.exec.toLowerCase().includes(q))
 					result.push(entry)
 			}
 			source = result
@@ -473,20 +645,22 @@ ShellRoot {
 	property int selectedIndex: 0
 	property int activeTab: 0
 	property string wallSearchTerm: ""
+	property string wallCategory: "All"
+	property var wallpaperCategories: ["All"]
 	property var wallpaperList: []
 	property var filteredWallpapers: {
-		if (wallSearchTerm === "") return wallpaperList
 		var result = []
 		for (var i = 0; i < wallpaperList.length; i++) {
-			if (wallpaperList[i].name.toLowerCase().includes(wallSearchTerm))
-				result.push(wallpaperList[i])
+			var w = wallpaperList[i]
+			if (wallCategory !== "All" && w.category !== wallCategory) continue
+			if (wallSearchTerm !== "" && !w.name.toLowerCase().includes(wallSearchTerm)) continue
+			result.push(w)
 		}
 		return result
 	}
 	property int wallSelectedIndex: 0
 	property string currentWallpaper: ""
 	property bool wallsLoaded: false
-	property bool wallCarouselVisible: false
 	property bool thumbsReady: false
 	property bool walApplying: false
 	property var wallpaperHashes: ({})
@@ -513,6 +687,19 @@ ShellRoot {
 
 	// ── Panel toggles ─────────────────────────────────────────────────────
 	function toggleLauncher() { launcherVisible = !launcherVisible }
+	function openLauncherTab(tab) {
+		activeTab = tab
+		if (tab === 1) loadWallpapers()
+		if (!launcherVisible) launcherVisible = true
+	}
+	function toggleLauncherTab(tab) {
+		if (launcherVisible && activeTab === tab) { launcherVisible = false; return }
+		openLauncherTab(tab)
+	}
+	function setWallCategory(cat) {
+		wallCategory = cat
+		wallSelectedIndex = 0
+	}
 	function toggleDashboard() {
 		dashboardVisible = !dashboardVisible
 		if (dashboardVisible) { wifiVisible = false; btVisible = false }
@@ -672,6 +859,13 @@ ShellRoot {
 		function onNotesVisibleChanged() { root._onlyOne("notesVisible") }
 		function onOverviewVisibleChanged() { root._onlyOne("overviewVisible") }
 	}
+	Connections {
+		target: root
+		function onSearchTermChanged() {
+			root.parseLauncherInput(root.searchTerm)
+			root.selectedIndex = 0
+		}
+	}
 
 	function closeSidePanels() {
 		dashboardVisible = false; wifiVisible = false; btVisible = false; recordMenuVisible = false
@@ -811,6 +1005,23 @@ ShellRoot {
 		jarvisBusy = true
 		jarvisProc.running = true
 	}
+	function jarvisNotchRefresh() {
+		if (!jarvisEnabled || !jarvisStatus || jarvisNotchProc.running) return
+		jarvisNotchProc.running = true
+	}
+	function jarvisNotchIngest(text) {
+		var j
+		try { j = JSON.parse(text) } catch (e) { jarvisNotchOnline = false; jarvisNotchError = "bad answer"; return }
+		if (j.offline) { jarvisNotchOnline = false; jarvisNotchError = j.error || "offline"; return }
+		jarvisNotchOnline = true
+		jarvisNotchError = ""
+		jarvisNotchData = j
+		jarvisNotchSyncedAt = Date.now()
+	}
+	function toggleJarvisStatus() {
+		jarvisStatus = !jarvisStatus
+		saveState("jarvis-status", jarvisStatus ? "on" : "off")
+	}
 	function jarvisIngest(text) {
 		jarvisBusy = false
 		var j
@@ -939,6 +1150,17 @@ ShellRoot {
 		var done = !t.done
 		jarvisPatch(function(d) { (d.tasks || []).forEach(function(x) { if (x.id === t.id) { x.done = done; if (done) x.overdue = false } }) })
 		jarvisRun([done ? "done" : "undo", t.id], (done ? "Done: " : "Reopened: ") + t.title)
+	}
+	function jarvisScheduleSet(b, done) {
+		if (!b || b.id === undefined) return
+		jarvisPatch(function(d) {
+			(d.schedule || []).forEach(function(x) { if (x.id === b.id) x.done = done })
+			if (b.kind === "task" && b.ref !== undefined)
+				(d.tasks || []).forEach(function(x) {
+					if (String(x.id) === String(b.ref)) { x.done = done; if (done) x.overdue = false }
+				})
+		})
+		jarvisRun([done ? "scheddone" : "schedundo", String(b.id)], (done ? "Done: " : "Reopened: ") + b.title)
 	}
 	function jarvisAck(id) {
 		jarvisPatch(function(d) { (d.reminders || []).forEach(function(x) { if (x.id === id) x.acked = true }) })
@@ -1130,7 +1352,12 @@ ShellRoot {
 		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
 		root.btConnectingMAC = mac
 		btActionProc.command = ["bash", "-c",
-			"(echo 'trust " + mac + "'; echo 'connect " + mac + "'; sleep 2; echo 'quit') | bluetoothctl 2>/dev/null"]
+			"bluetoothctl scan off >/dev/null 2>&1; " +
+			"if ! bluetoothctl info " + mac + " 2>/dev/null | grep -q 'Paired: yes'; then " +
+			"bluetoothctl --timeout 30 pair " + mac + " >/dev/null 2>&1; " +
+			"bluetoothctl --timeout 10 trust " + mac + " >/dev/null 2>&1; " +
+			"fi; " +
+			"bluetoothctl --timeout 30 connect " + mac + " >/dev/null 2>&1"]
 		btActionProc.running = true
 	}
 	function disconnectBt(mac) {
@@ -1142,9 +1369,11 @@ ShellRoot {
 		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
 		root.btConnectingMAC = mac
 		btActionProc.command = ["bash", "-c",
-			"echo -e 'pair " + mac + "\\nquit' | bluetoothctl 2>/dev/null; sleep 2; " +
-			"echo -e 'trust " + mac + "\\nquit' | bluetoothctl 2>/dev/null; sleep 1; " +
-			"echo -e 'connect " + mac + "\\nquit' | bluetoothctl 2>/dev/null"]
+			"bluetoothctl scan off >/dev/null 2>&1; " +
+			"bluetoothctl pairable on >/dev/null 2>&1; " +
+			"bluetoothctl --timeout 30 pair " + mac + " >/dev/null 2>&1; " +
+			"bluetoothctl --timeout 10 trust " + mac + " >/dev/null 2>&1; " +
+			"bluetoothctl --timeout 30 connect " + mac + " >/dev/null 2>&1"]
 		btActionProc.running = true
 	}
 	function forgetBt(mac) {
@@ -1190,9 +1419,146 @@ ShellRoot {
 		root.launcherVisible = false
 	}
 
+	// ── Launcher: slash-command parsing & actions ───────────────────────
+	function launcherLooksUrl(t) {
+		return /^https?:\/\/\S+$/i.test(t) || /^www\.\S+$/i.test(t)
+	}
+	function resolveLauncherCommand(name) {
+		var q = ("" + name).toLowerCase()
+		for (var i = 0; i < launcherCommands.length; i++) {
+			var c = launcherCommands[i]
+			if (c.cmd === q) return c.cmd
+			for (var j = 0; j < c.aliases.length; j++)
+				if (c.aliases[j] === q) return c.cmd
+		}
+		return ""
+	}
+	function parseLauncherInput(text) {
+		var t = "" + text
+		launcherCommand = ""
+		calcResult = ""
+		webURL = ""
+		if (t.charAt(0) !== "/") {
+			launcherQuery = t
+			if (launcherLooksUrl(t)) {
+				launcherMode = "url"
+				webURL = /^www\./i.test(t) ? "https://" + t : t
+				return
+			}
+			launcherMode = "apps"
+			return
+		}
+		var rest = t.substring(1)
+		var sp = rest.indexOf(" ")
+		if (sp < 0) {
+			launcherMode = "command"
+			launcherQuery = rest
+			return
+		}
+		var head = rest.substring(0, sp)
+		var tail = rest.substring(sp + 1)
+		var canon = resolveLauncherCommand(head)
+		if (canon === "") {
+			launcherMode = "command"
+			launcherQuery = head
+			return
+		}
+		launcherCommand = canon
+		launcherQuery = tail
+		switch (canon) {
+			case "nix":     launcherMode = "nix";     scheduleNixSearch(); break
+			case "calc":    launcherMode = "calc";    scheduleCalc(); break
+			case "files":   launcherMode = "files";   scheduleFileSearch(); break
+			case "windows": launcherMode = "windows"; loadWindows(); break
+			case "web":     launcherMode = "web";     buildWebURL(tail); break
+			default:        launcherMode = "command"; launcherQuery = head; break
+		}
+	}
+	function scheduleCalc()       { calcDebounce.restart() }
+	function scheduleNixSearch()  { nixDebounce.restart() }
+	function scheduleFileSearch() { fileDebounce.restart() }
+
+	function runCalc() {
+		calcExpr = launcherQuery.trim()
+		if (calcExpr === "") { calcResult = ""; return }
+		calcProc.running = false
+		calcProc.query = calcExpr
+		calcProc.running = true
+	}
+	function runNixSearch() {
+		var q = launcherQuery.trim()
+		nixResults = []
+		if (q === "") { nixSearching = false; return }
+		nixSearching = true
+		nixSearchProc.running = false
+		nixSearchProc.acc = []
+		nixSearchProc.query = q
+		nixSearchProc.running = true
+	}
+	function runFileSearch() {
+		var q = launcherQuery.trim()
+		fileResults = []
+		if (q === "") { fileSearching = false; return }
+		fileSearching = true
+		fdSearchProc.running = false
+		fdSearchProc.acc = []
+		fdSearchProc.query = q
+		fdSearchProc.running = true
+	}
+	function loadWindows() {
+		windowListProc.running = false
+		windowListProc.running = true
+	}
+	function buildWebURL(q) {
+		q = ("" + q).trim()
+		launcherQuery = q
+		if (q === "") { webURL = ""; return }
+		if (/^https?:\/\//i.test(q)) { webURL = q; return }
+		if (/^www\./i.test(q)) { webURL = "https://" + q; return }
+		webEncodeProc.running = false
+		webEncodeProc.query = q
+		webEncodeProc.running = true
+	}
+
+	function runLauncherResult(item) {
+		if (!item) return
+		if (item.kind === "app") { launchApp(item); return }
+		if (item.kind === "command") { runLauncherCommand(item.cmd, item.needArg); return }
+		if (item.kind === "calc") { copyText(item.copy); launcherVisible = false; return }
+		if (item.kind === "file") { openPath(item.path); launcherVisible = false; return }
+		if (item.kind === "window") { focusWindow(item.address, item.ws); launcherVisible = false; return }
+		if (item.kind === "web") { openURL(item.url); launcherVisible = false; return }
+		if (item.kind === "nix") { runComma(item.exec); launcherVisible = false; return }
+	}
+	function runLauncherCommand(cmd, needArg) {
+		if (needArg) { launcherTextRequested("/" + cmd + " "); return }
+		switch (cmd) {
+			case "apps":    launcherTextRequested(""); activeTab = 0; break
+			case "wall":    launcherTextRequested(""); activeTab = 1; loadWallpapers(); break
+			case "help":    launcherTextRequested("/"); break
+		}
+	}
+	function openURL(u) {
+		if (!/^https?:\/\//i.test("" + u)) return
+		Quickshell.execDetached(["xdg-open", u])
+	}
+	function openPath(p) {
+		if (!p || ("" + p).charAt(0) !== "/") return
+		Quickshell.execDetached(["xdg-open", p])
+	}
+	function copyText(t) {
+		copyProc.command = ["bash", "-c", "printf %s \"$1\" | wl-copy", "_", "" + t]
+		copyProc.running = true
+	}
+	function runComma(exe) {
+		if (!/^[A-Za-z0-9._+-]+$/.test("" + exe)) return
+		Quickshell.execDetached(["kitty", "-e", "comma", exe])
+	}
+
 	// ── Wallpaper application (swww + blur only, no wal) ─────────────────
 	function applyWallpaper(wallpaper) {
 		root.currentWallpaper = wallpaper.path
+		root.launcherVisible = false
 		root.walApplying = true
 		applyWallProc.command = ["bash", "-c",   // secfix: path passed as $1
 			'pkill "^.?mpvpaper" 2>/dev/null; ln -sf -- "$1" "$2/current" && awww img "$1" --transition-type any --transition-duration 2',
@@ -1310,19 +1676,33 @@ ShellRoot {
 		id: wallpaperListProc
 		property var acc: []
 		command: ["bash", "-c",
-			"find '" + root.wallpaperPath + "' -maxdepth 1 -type f " +
+			"find '" + root.wallpaperPath + "' -mindepth 1 -maxdepth 2 -type f " +
 			"\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' -o -iname '*.png' -o -iname '*.webp' \\) " +
-			"! -name '.*' 2>/dev/null | sort"]
+			"! -name '.*' ! -path '*/.*' ! -path '*/videos/*' 2>/dev/null | sort"]
 		stdout: SplitParser {
 			onRead: data => {
 				var path = data.trim()
 				if (path.length === 0) return
 				var parts = path.split("/"); var name = parts[parts.length - 1]
-				wallpaperListProc.acc.push({ name: name, path: path })
+				var rel = path.substring(root.wallpaperPath.length + 1)
+				var slash = rel.indexOf("/")
+				var category = slash >= 0 ? rel.substring(0, slash) : "Uncategorized"
+				wallpaperListProc.acc.push({ name: name, path: path, category: category })
 			}
 		}
 		onExited: {
 			root.wallpaperList = wallpaperListProc.acc
+			var seen = {}; var cats = []; var hasRoot = false
+			for (var i = 0; i < wallpaperListProc.acc.length; i++) {
+				var c = wallpaperListProc.acc[i].category
+				if (c === "Uncategorized") { hasRoot = true }
+				else if (!seen[c]) { seen[c] = true; cats.push(c) }
+			}
+			cats.sort(function(a, b) { return a.localeCompare(b) })
+			var allCats = ["All"].concat(cats)
+			if (hasRoot) allCats.push("Uncategorized")
+			root.wallpaperCategories = allCats
+			if (allCats.indexOf(root.wallCategory) < 0) root.wallCategory = "All"
 			root.wallsLoaded = true
 			if (!thumbGenProc.running) thumbGenProc.running = true
 		}
@@ -1332,8 +1712,9 @@ ShellRoot {
 		command: ["bash", "-c",
 			"THUMB_DIR='" + root.cachePath + "/wallpaper-thumbs' && " +
 			"WALL_DIR='" + root.wallpaperPath + "' && cd \"$THUMB_DIR\" && " +
-			"find \"$WALL_DIR\" -maxdepth 1 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' " +
-			"-o -iname '*.gif' -o -iname '*.png' -o -iname '*.webp' \\) ! -name '.*' 2>/dev/null | " +
+			"find \"$WALL_DIR\" -mindepth 1 -maxdepth 2 -type f \\( -iname '*.jpg' -o -iname '*.jpeg' " +
+			"-o -iname '*.gif' -o -iname '*.png' -o -iname '*.webp' \\) " +
+			"! -name '.*' ! -path '*/.*' ! -path '*/videos/*' 2>/dev/null | " +
 			"while IFS= read -r f; do " +
 			"  hash=$(echo -n \"$f\" | md5sum | cut -d' ' -f1); " +
 			"  thumb=\"$THUMB_DIR/${hash}.jpg\"; " +
@@ -1360,8 +1741,10 @@ ShellRoot {
 	Process {
 		id: hashAllProc
 		command: ["bash", "-c",
-			"for f in '" + root.wallpaperPath + "'/*; do " +
-			"[ -f \"$f\" ] && echo \"$f|$(echo -n \"$f\" | md5sum | cut -d' ' -f1)\"; done"]
+			"find '" + root.wallpaperPath + "' -mindepth 1 -maxdepth 2 -type f " +
+			"\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.gif' -o -iname '*.png' -o -iname '*.webp' \\) " +
+			"! -name '.*' ! -path '*/.*' ! -path '*/videos/*' 2>/dev/null | " +
+			"while IFS= read -r f; do echo \"$f|$(echo -n \"$f\" | md5sum | cut -d' ' -f1)\"; done"]
 		stdout: SplitParser {
 			onRead: data => {
 				var parts = data.trim().split("|")
@@ -1405,6 +1788,130 @@ ShellRoot {
 			}
 		}
 	}
+
+	// ── Launcher: search processes & debounce timers ───────────────────
+	Timer { id: calcDebounce; interval: 130; onTriggered: root.runCalc() }
+	Timer { id: nixDebounce;  interval: 250; onTriggered: root.runNixSearch() }
+	Timer { id: fileDebounce; interval: 250; onTriggered: root.runFileSearch() }
+
+	Process {
+		id: calcProc
+		property string query: ""
+		command: ["python3", root.homePath + "/.config/scripts/calc.py", calcProc.query]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				if (calcProc.query !== root.calcExpr || root.launcherMode !== "calc") return
+				root.calcResult = this.text.trim()
+				root.selectedIndex = 0
+			}
+		}
+	}
+
+	Process {
+		id: nixSearchProc
+		property string query: ""
+		property var acc: []
+		command: ["nix-locate", "--minimal", "--type", "x", "--whole-name", "--", nixSearchProc.query]
+		stdout: SplitParser {
+			onRead: data => {
+				var line = data.trim()
+				if (line !== "" && nixSearchProc.acc.indexOf(line) < 0) nixSearchProc.acc.push(line)
+			}
+		}
+		onExited: {
+			if (nixSearchProc.query !== root.launcherQuery.trim() || root.launcherMode !== "nix") return
+			var out = []
+			for (var i = 0; i < nixSearchProc.acc.length && out.length < 40; i++) {
+				var p = nixSearchProc.acc[i]
+				out.push({ kind: "nix", name: p, sub: "run '" + nixSearchProc.query + "' via comma", icon: "application-x-executable", exec: nixSearchProc.query })
+			}
+			if (out.length === 0)
+				out.push({ kind: "nix", name: nixSearchProc.query, sub: "not in the index — still try via comma", icon: "application-x-executable", exec: nixSearchProc.query })
+			root.nixResults = out
+			root.nixSearching = false
+			root.selectedIndex = 0
+		}
+	}
+
+	Process {
+		id: fdSearchProc
+		property string query: ""
+		property var acc: []
+		command: ["bash", "-c",
+			"if command -v fd >/dev/null 2>&1; then " +
+			"  exec fd --type f --hidden --max-depth 5 --max-results 60 " +
+			"    --exclude .git --exclude node_modules --exclude .cache " +
+			"    --exclude .local --exclude .nix-profile -- \"$1\" \"$2\"; " +
+			"else " +
+			"  find \"$2\" -maxdepth 5 -type f -iname \"*$1*\" " +
+			"    -not -path '*/.git/*' -not -path '*/.cache/*' -not -path '*/node_modules/*' " +
+			"    2>/dev/null | head -60; " +
+			"fi",
+			"_", fdSearchProc.query, root.homePath]
+		stdout: SplitParser {
+			onRead: data => {
+				var p = data.trim()
+				if (p !== "") fdSearchProc.acc.push(p)
+			}
+		}
+		onExited: {
+			if (fdSearchProc.query !== root.launcherQuery.trim() || root.launcherMode !== "files") return
+			var out = []
+			for (var i = 0; i < fdSearchProc.acc.length && i < 60; i++) {
+				var p = fdSearchProc.acc[i]
+				var base = p.split("/").pop()
+				out.push({ kind: "file", name: base, sub: p, icon: "text-x-generic", path: p })
+			}
+			root.fileResults = out
+			root.fileSearching = false
+			root.selectedIndex = 0
+		}
+	}
+
+	Process {
+		id: windowListProc
+		command: ["hyprctl", "clients", "-j"]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				if (root.launcherMode !== "windows") return
+				try {
+					var arr = JSON.parse(this.text)
+					var out = []
+					for (var i = 0; i < arr.length; i++) {
+						var c = arr[i]
+						if (!c || c.hidden || !c.workspace || c.workspace.id <= 0) continue
+						var cls = c["class"] || c.initialClass || "app"
+						out.push({
+							kind: "window",
+							name: c.title || c.initialTitle || cls,
+							sub: cls + " · ws " + c.workspace.id,
+							icon: cls,
+							cls: cls,
+							address: c.address,
+							ws: "" + c.workspace.id
+						})
+					}
+					out.sort(function(a, b) { return a.sub.localeCompare(b.sub) })
+					root.windowResults = out
+					root.selectedIndex = 0
+				} catch (e) { root.windowResults = [] }
+			}
+		}
+	}
+
+	Process {
+		id: webEncodeProc
+		property string query: ""
+		command: ["python3", "-c", "import sys,urllib.parse;print('https://duckduckgo.com/?q='+urllib.parse.quote(sys.argv[1]))", webEncodeProc.query]
+		stdout: SplitParser {
+			onRead: data => {
+				var u = data.trim()
+				if (u !== "" && webEncodeProc.query === root.launcherQuery && root.launcherMode === "web")
+					root.webURL = u
+			}
+		}
+	}
+	Process { id: copyProc }
 
 	// ── Theme / night light / recorder state ───────────────────────────
 	Process {
@@ -1523,6 +2030,11 @@ ShellRoot {
 		onExited: root.jarvisBusy = false
 	}
 	Process {
+		id: jarvisNotchProc
+		command: [root.jarvisScript, "notch"]
+		stdout: StdioCollector { onStreamFinished: root.jarvisNotchIngest(this.text) }
+	}
+	Process {
 		id: jarvisActProc
 		property string label: ""
 		stdout: StdioCollector {
@@ -1580,11 +2092,23 @@ ShellRoot {
 		running: root.jarvisEnabled; repeat: true; triggeredOnStart: true
 		onTriggered: root.jarvisRefresh()
 	}
+	Timer {
+		// tight poll only while something is live; idle polls are cheap and quiet
+		interval: root.jarvisNotchActive ? 3000 : 30000
+		running: root.jarvisEnabled && root.jarvisStatus; repeat: true; triggeredOnStart: true
+		onTriggered: root.jarvisNotchRefresh()
+	}
 	Process {
 		id: loadJarvisAlertsProc
 		running: true
 		command: ["bash", "-c", "cat '" + root.statePath + "/jarvis-alerts' 2>/dev/null || echo off"]
 		stdout: SplitParser { onRead: data => root.jarvisAlerts = data.trim() === "on" }
+	}
+	Process {
+		id: loadJarvisStatusProc
+		running: true
+		command: ["bash", "-c", "cat '" + root.statePath + "/jarvis-status' 2>/dev/null || echo on"]
+		stdout: SplitParser { onRead: data => root.jarvisStatus = data.trim() !== "off" }
 	}
 
 	// ── Bar state ─────────────────────────────────────────────────────
@@ -1824,20 +2348,29 @@ ShellRoot {
 	Process {
 		id: btDevicesProc
 		command: ["bash", "-c",
-			"echo -e 'devices\\nquit' | bluetoothctl 2>/dev/null | grep '^Device' | while read -r line; do " +
+			"bluetoothctl devices 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g' | grep '^Device' | while read -r line; do " +
 			"mac=$(echo \"$line\" | awk '{print $2}'); name=$(echo \"$line\" | cut -d' ' -f3-); " +
-			"info=$(echo -e \"info $mac\\nquit\" | bluetoothctl 2>/dev/null); " +
+			"info=$(bluetoothctl info \"$mac\" 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g'); " +
 			"paired=$(echo \"$info\" | grep -oP 'Paired: \\K\\w+'); " +
 			"connected=$(echo \"$info\" | grep -oP 'Connected: \\K\\w+'); " +
-			"if [ \"$paired\" = \"yes\" ]; then echo \"${mac}|${name}|${connected}\"; fi; done"]
+			"battery=$(echo \"$info\" | grep -oP 'Battery Percentage:.*\\(\\K[0-9]+'); " +
+			"if [ \"$paired\" = \"yes\" ]; then echo \"${mac}|${name}|${connected}|${battery}\"; fi; done"]
 		stdout: SplitParser {
 			onRead: data => {
 				var line = data.trim(); if (line.length === 0) return
 				var parts = line.split("|"); if (parts.length < 3) return
 				var mac = parts[0]; var name = parts[1]; var connected = parts[2] === "yes"
+				var battery = parts.length >= 4 && parts[3] !== "" ? parseInt(parts[3]) : -1
 				var current = root.btPairedDevices.slice()
-				for (var i = 0; i < current.length; i++) { if (current[i].mac === mac) return }
-				current.push({ mac: mac, name: name, connected: connected })
+				var found = false
+				for (var i = 0; i < current.length; i++) {
+					if (current[i].mac === mac) {
+						current[i] = { mac: mac, name: name, connected: connected, battery: battery }
+						found = true
+						break
+					}
+				}
+				if (!found) current.push({ mac: mac, name: name, connected: connected, battery: battery })
 				root.btPairedDevices = current
 			}
 		}
@@ -1845,11 +2378,13 @@ ShellRoot {
 	Process {
 		id: btScanProc
 		command: ["bash", "-c",
-			"bluetoothctl scan on & SCAN_PID=$!; sleep 8; kill $SCAN_PID 2>/dev/null; " +
-			"bluetoothctl devices | grep '^Device' | while read -r line; do " +
+			"bluetoothctl --timeout 8 scan on >/dev/null 2>&1; " +
+			"bluetoothctl scan off >/dev/null 2>&1; " +
+			"bluetoothctl devices 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g' | grep '^Device' | while read -r line; do " +
 			"mac=$(echo \"$line\" | awk '{print $2}'); " +
 			"name=$(echo \"$line\" | cut -d' ' -f3-); " +
-			"paired=$(bluetoothctl info \"$mac\" 2>/dev/null | grep -oP 'Paired: \\K\\w+'); " +
+			"paired=$(bluetoothctl info \"$mac\" 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g' | grep -oP 'Paired: \\K\\w+'); " +
+			"echo \"$name\" | grep -Eqi '^([0-9a-f]{2}-){5}[0-9a-f]{2}$' && continue; " +
 			"[ \"$paired\" != 'yes' ] && [ -n \"$name\" ] && [ \"$name\" != \"$mac\" ] && echo \"${mac}|${name}\"; " +
 			"done"]
 		stdout: SplitParser {
@@ -1869,7 +2404,14 @@ ShellRoot {
 		id: btActionProc
 		onExited: { root.btConnectingMAC = ""; btActionDelayTimer.start() }
 	}
-	Timer { id: btActionDelayTimer; interval: 1500; repeat: false; onTriggered: refreshBluetooth() }
+	Timer { id: btActionDelayTimer; interval: 2500; repeat: false; onTriggered: refreshBluetooth() }
+	Timer {
+		id: btBatteryTimer
+		interval: 3600000   // re-read BlueZ device/battery state every hour
+		repeat: true
+		running: root.btEnabled
+		onTriggered: { if (!btDevicesProc.running) btDevicesProc.running = true }
+	}
 
 	// ── Hyprland monitor tracking ─────────────────────────────────────────
 	Connections {
@@ -1901,7 +2443,6 @@ ShellRoot {
 	WifiPanel {}
 	BluetoothPanel {}
 	LauncherPanel {}
-	WallCarousel {}
 	CalendarPanel {}
 	NotificationPopup {}
 	NotifCenter {}
@@ -1989,28 +2530,19 @@ ShellRoot {
 	IpcHandler { target: "calendar";      function toggle() { root.toggleCalendar() } }
 	IpcHandler {
 		target: "launcher"
-		function toggle() { root.activeTab = 0; root.toggleLauncher() }
+		function toggle() { root.toggleLauncherTab(0) }
+		function apps() { root.openLauncherTab(0) }
+		function wallpapers() { root.openLauncherTab(1) }
+		function query(text: string) { root.openLauncherTab(0); root.launcherTextRequested(text) }
 	}
 	IpcHandler { target: "dashboard";  function toggle() { root.toggleDashboard() } }
 	IpcHandler { target: "music";      function toggle() { root.toggleMusic() } }
 	IpcHandler {
 		target: "wallpaper"
-		// Super+W → skewed carousel (re-reads ~/wallpapers every time it opens)
-		function toggle() {
-			if (!root.wallCarouselVisible) { root.closeAllPanels(); root.loadWallpapers() }
-			root.wallCarouselVisible = !root.wallCarouselVisible
-		}
-		// old grid picker in the launcher:  qs ipc call wallpaper grid
-		function grid() {
-			root.loadWallpapers()
-			if (!root.launcherVisible) {
-				root.activeTab = 1; root.toggleLauncher()
-			} else if (root.activeTab === 1) {
-				root.toggleLauncher()
-			} else {
-				root.activeTab = 1
-			}
-		}
+		// Super+W → wallpaper picker (same centered popup)
+		function toggle() { root.toggleLauncherTab(1) }
+		// backwards-compatible alias:  qs ipc call wallpaper grid
+		function grid() { root.openLauncherTab(1) }
 	}
 	IpcHandler {
 		target: "randomwallpaper"

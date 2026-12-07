@@ -18,7 +18,7 @@ PanelWindow {
     	margins {
     		top: (10) + root.barInsetTop
     		bottom: (root.barInsetBottom + 8)
-    		right: (root.notifCenterVisible ? 6 : -370) + root.barInsetRight
+    		right: (root.notifCenterVisible ? root.popRight(implicitWidth, screen) : -370) + root.barInsetRight
     	}
 	implicitWidth: 340
     	color: "transparent"

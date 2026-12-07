@@ -9,128 +9,62 @@ import Qt5Compat.GraphicalEffects
 PanelWindow {
 	id: launcherPanel
 	screen: Quickshell.screens.length > 0 ? (root.focusedScreen ?? Quickshell.screens[0]) : undefined
-    	visible: true
-    	exclusionMode: ExclusionMode.Ignore
-    	anchors {
-    		top: true
-    		bottom: true
-    		left: true
-    	}
-    	margins {
-    		top: (10) + root.barInsetTop
-    		bottom: (root.barInsetBottom + 8)
-    		left: (root.launcherVisible ? 6 : -450) + root.barInsetLeft
-    	}
-	implicitWidth: 420
-    	color: "transparent"
-    	focusable: true
-    	WlrLayershell.keyboardFocus: root.launcherVisible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-    	Behavior on margins.left { 
-		NumberAnimation { 
-			duration: 300; 
-			easing.type: Easing.OutCubic 
-		} 
+	visible: root.launcherVisible || cardFade.running
+	exclusionMode: ExclusionMode.Ignore
+	anchors {
+		top: true
+		bottom: true
+		left: true
+		right: true
 	}
+	color: "transparent"
+	focusable: true
+	WlrLayershell.layer: WlrLayer.Overlay
+	WlrLayershell.namespace: "quickshell:launcher"
+	WlrLayershell.keyboardFocus: root.launcherVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
 	Rectangle {
+		id: backdrop
 		anchors.fill: parent
-		color: Qt.rgba(root.walBackground.r, root.walBackground.g, root.walBackground.b, 0.95)
-		radius: 20
-		   border.width: 1
-    border.color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.45)
+		color: Qt.rgba(0, 0, 0, 0.45)
+		opacity: root.launcherVisible ? 1 : 0
+		Behavior on opacity {
+			NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+		}
+		MouseArea {
+			anchors.fill: parent
+			onClicked: root.launcherVisible = false
+		}
+	}
+
+	Rectangle {
+		id: card
+		anchors.centerIn: parent
+		width: Math.min(800, parent.width - 80)
+		height: Math.min(560, parent.height - 80)
+		radius: 24
+		color: Qt.rgba(root.walBackground.r, root.walBackground.g, root.walBackground.b, 0.96)
+		border.width: 1
+		border.color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.45)
+		scale: root.launcherVisible ? 1 : 0.96
+		opacity: root.launcherVisible ? 1 : 0
+		Behavior on scale {
+			NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+		}
+		Behavior on opacity {
+			NumberAnimation { id: cardFade; duration: 180; easing.type: Easing.OutCubic }
+		}
+
+		// clicks inside the card must not fall through to the backdrop
+		MouseArea {
+			anchors.fill: parent
+			onClicked: {}
+		}
 
 		ColumnLayout {
 			anchors.fill: parent
-            		anchors.margins: 20
-            		spacing: 15
-			Rectangle {
-				Layout.fillWidth: true
-				Layout.preferredHeight: 42
-				color: root.card(0.5)
-				radius: 12
-				RowLayout {
-					anchors.fill: parent
-                    			anchors.margins: 4
-                    			spacing: 4
-					Rectangle {
-						Layout.fillWidth: true
-                        			Layout.fillHeight: true
-						radius: 8
-						color: root.activeTab === 0 ? Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.2) : "transparent"
-						Behavior on color { 
-							ColorAnimation { 
-								duration: 150 
-							} 
-						}
-						RowLayout {
-							anchors.centerIn: parent
-							spacing: 6
-							Text {
-								text: "󰀻"
-                                				color: root.activeTab === 0 ? root.walColor5 : root.walColor8
-                               					font.pixelSize: 14
-                                				font.family: "JetBrainsMono Nerd Font"
-							}
-							Text {
-								text: "Apps"
-                                				color: root.activeTab === 0 ? root.walColor5 : root.walColor8
-                                				font.pixelSize: 13
-                                				font.bold: root.activeTab === 0
-                                				font.family: "JetBrainsMono Nerd Font"
-							}
-						}
-						MouseArea {
-							anchors.fill: parent
-                            				cursorShape: Qt.PointingHandCursor
-                            				onClicked: {
-								root.activeTab = 0
-                                				searchInput.forceActiveFocus()
-							}
-						}
-					}
-					Rectangle {
-						Layout.fillWidth: true
-						Layout.fillHeight: true
-                        			radius: 8
-                        			color: root.activeTab === 1 ? Qt.rgba(
-							root.walColor13.r, 
-							root.walColor13.g, 
-							root.walColor13.b, 
-							0.2
-						) : "transparent"
-						Behavior on color { 
-							ColorAnimation { 
-								duration: 150 
-							} 
-						}
-						RowLayout {
-							anchors.centerIn: parent
-							spacing: 6
-							Text {
-								text: "󰸉"
-								color: root.activeTab === 1 ? root.walColor13 : root.walColor8
-                                				font.pixelSize: 14
-                                				font.family: "JetBrainsMono Nerd Font"
-							}
-							Text {
-								text: "Walls"
-                                				color: root.activeTab === 1 ? root.walColor13 : root.walColor8
-                                				font.pixelSize: 13
-                                				font.bold: root.activeTab === 1
-                                				font.family: "JetBrainsMono Nerd Font"
-							}
-						}
-						MouseArea {
-							anchors.fill: parent
-							cursorShape: Qt.PointingHandCursor
-							onClicked: {
-								root.activeTab = 1
-								if (!root.wallsLoaded) root.loadWallpapers()
-								wallSearchInput.forceActiveFocus()
-							}
-						}
-					}
-				}
-			}
+			anchors.margins: 22
+			spacing: 14
 			Item {
 				Layout.fillWidth: true
                 		Layout.fillHeight: true
@@ -158,7 +92,7 @@ PanelWindow {
                             				anchors.rightMargin: 14
                             				spacing: 10
 							Text {
-								text: ""
+								text: root.launcherModeIcon
                                 				color: root.walColor8
                                 				font.pixelSize: 14
                                 				font.family: "JetBrainsMono Nerd Font"
@@ -174,7 +108,7 @@ PanelWindow {
                                 				selectByMouse: true
                                 				clip: true
 								Text {
-									text: "Search apps..."
+									text: root.launcherPlaceholder
                                     					color: root.walColor8
                                     					visible: !parent.text
                                     					anchors.left: parent.left
@@ -183,34 +117,35 @@ PanelWindow {
                                     					opacity: 0.6
 								}
 								onTextChanged: {
-									root.searchTerm = text.toLowerCase()
+									root.searchTerm = text
                                     					root.selectedIndex = 0
                                     					appListView.contentY = 0
 								}
 								Keys.onPressed: function(event) {
 									if (event.key === Qt.Key_Down) {
-										root.selectedIndex = Math.min(root.selectedIndex + 1, root.filteredApps.length - 1)
+										root.selectedIndex = Math.min(root.selectedIndex + 1, root.launcherResults.length - 1)
                                         					appListView.positionViewAtIndex(root.selectedIndex, ListView.Contain)
                                         					event.accepted = true
 									} else if (event.key === Qt.Key_Up) {
 										root.selectedIndex = Math.max(root.selectedIndex - 1, 0)
                                         					appListView.positionViewAtIndex(root.selectedIndex, ListView.Contain)
                                         					event.accepted = true
+									} else if (event.key === Qt.Key_Tab) {
+										var pick = root.launcherResults[root.selectedIndex]
+										if (pick && pick.kind === "command" && pick.needArg) {
+											root.runLauncherCommand(pick.cmd, true)
+											event.accepted = true
+										}
 									} else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-										if (root.filteredApps.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.filteredApps.length)
-										root.launchApp(root.filteredApps[root.selectedIndex])
+										if (root.launcherResults.length > 0 && root.selectedIndex >= 0 && root.selectedIndex < root.launcherResults.length)
+										root.runLauncherResult(root.launcherResults[root.selectedIndex])
 										event.accepted = true
 									} else if (event.key === Qt.Key_Escape) {
 										root.launcherVisible = false
                                         					searchInput.text = ""
                                         					event.accepted = true
-									} else if (event.key === Qt.Key_Tab) {
-										root.activeTab = 1
-                                        					if (!root.wallsLoaded) root.loadWallpapers()
-                                        					wallSearchInput.forceActiveFocus()
-                                        					event.accepted = true
-									}
 								}
+							}
 							}
 							Text {
 								visible: searchInput.text.length > 0
@@ -253,7 +188,7 @@ PanelWindow {
                             				currentIndex: root.selectedIndex
                             				highlightFollowsCurrentItem: true
                             				highlightMoveDuration: 100
-                            				model: root.filteredApps
+                            				model: root.launcherResults
 
                             				property real targetContentY: 0
                             				property bool animatingScroll: false
@@ -300,7 +235,7 @@ PanelWindow {
 							}
 							delegate: Rectangle {
 								width: appListView.width
-                                				height: 48
+                                				height: 52
                                 				radius: 12
                                 				color: {
 									if (index === root.selectedIndex)
@@ -332,14 +267,14 @@ PanelWindow {
                                     					anchors.bottomMargin: 6
                                     					spacing: 12
 									Rectangle {
-										width: 32
-                                        					height: 32
+										width: 34
+                                        					height: 34
                                         					radius: 8
                                         					color: root.card(0.2)
 										Image {
 											anchors.centerIn: parent
-                                            						width: 22
-                                            						height: 22
+                                            						width: 24
+                                            						height: 24
 											source: {
 												var icon = modelData.icon
                                                 						if (!icon || icon === "") return "image://icon/application-x-executable"
@@ -349,7 +284,7 @@ PanelWindow {
 											fillMode: Image.PreserveAspectFit
                                             						asynchronous: true
                                             						cache: true
-											onStatusChanged: if (status === Image.Error) { var alt = root.iconFor(modelData.name); if (alt && alt !== source) source = alt }
+											onStatusChanged: if (status === Image.Error) { var alt = root.iconFor(modelData.cls || modelData.name); if (alt && alt !== source) source = alt }
 										}
 									}
 									ColumnLayout {
@@ -371,7 +306,7 @@ PanelWindow {
 										}
 										Text {
 											Layout.fillWidth: true
-                                            						text: modelData.exec
+                                            						text: modelData.sub
                                             						color: root.walColor8
                                             						font.pixelSize: 9
                                             						font.family: "JetBrainsMono Nerd Font"
@@ -393,7 +328,7 @@ PanelWindow {
                                     					anchors.fill: parent
                                     					hoverEnabled: true
                                     					cursorShape: Qt.PointingHandCursor
-                                    					onClicked: root.launchApp(modelData)
+                                    					onClicked: root.runLauncherResult(modelData)
                                     					onContainsMouseChanged: {
 										if (containsMouse) root.selectedIndex = index
 									}
@@ -407,8 +342,8 @@ PanelWindow {
 						}
 						Text {
 							anchors.centerIn: parent
-                            				visible: root.filteredApps.length === 0
-                            				text: "No apps found"
+                            				visible: root.launcherResults.length === 0
+                            				text: root.launcherEmptyText
                             				color: root.walColor8
                             				font.pixelSize: 14
                             				font.family: "JetBrainsMono Nerd Font"
@@ -434,17 +369,7 @@ PanelWindow {
 								Layout.fillWidth: true 
 							}
 							Text { 
-								text: "↵ launch"; 
-								color: root.walColor8; 
-								font.pixelSize: 10; 
-								font.family: "JetBrainsMono Nerd Font"; 
-								opacity: 0.7 
-							}
-							Item { 
-								Layout.fillWidth: true 
-							}
-							Text { 
-								text: "tab walls"; 
+								text: root.launcherActionHint; 
 								color: root.walColor8; 
 								font.pixelSize: 10; 
 								font.family: "JetBrainsMono Nerd Font"; 
@@ -517,7 +442,7 @@ PanelWindow {
                                     					wallGridView.contentY = 0
 								}
 								Keys.onPressed: function(event) {
-									var cols = 3
+									var cols = 4
                                     					var total = root.filteredWallpapers.length
 									if (event.key === Qt.Key_Right) {
 										root.wallSelectedIndex = Math.min(root.wallSelectedIndex + 1, total - 1)
@@ -543,10 +468,93 @@ PanelWindow {
 										root.launcherVisible = false
                                         					wallSearchInput.text = ""
                                         					event.accepted = true
-									} else if (event.key === Qt.Key_Tab) {
-										root.activeTab = 0
-                                        					searchInput.forceActiveFocus()
-                                        					event.accepted = true
+								}
+							}
+							}
+							Rectangle {
+								id: wallCatButton
+								Layout.preferredHeight: 26
+								Layout.preferredWidth: wallCatLabel.implicitWidth + 34
+								radius: 8
+								color: (wallCatButtonMouse.containsMouse || wallCatPopup.visible) ? root.hover(0.12) : root.card(0.25)
+								border.width: wallCatPopup.visible ? 1 : 0
+								border.color: root.walColor13
+								RowLayout {
+									anchors.fill: parent
+									anchors.leftMargin: 10
+									anchors.rightMargin: 8
+									spacing: 6
+									Text {
+										id: wallCatLabel
+										text: root.wallCategory
+										color: root.walForeground
+										font.pixelSize: 11
+										font.family: "JetBrainsMono Nerd Font"
+										elide: Text.ElideRight
+									}
+									Text {
+										text: "󰅀"
+										color: root.walColor8
+										font.pixelSize: 10
+										font.family: "JetBrainsMono Nerd Font"
+									}
+								}
+								MouseArea {
+									id: wallCatButtonMouse
+									anchors.fill: parent
+									hoverEnabled: true
+									cursorShape: Qt.PointingHandCursor
+									onClicked: wallCatPopup.opened ? wallCatPopup.close() : wallCatPopup.open()
+								}
+								Popup {
+									id: wallCatPopup
+									y: wallCatButton.height + 6
+									x: wallCatButton.width - width
+									width: Math.max(160, wallCatButton.width)
+									padding: 6
+									background: Rectangle {
+										color: Qt.rgba(root.walBackground.r, root.walBackground.g, root.walBackground.b, 0.98)
+										radius: 10
+										border.width: 1
+										border.color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.45)
+									}
+									contentItem: Column {
+										spacing: 2
+										Repeater {
+											model: root.wallpaperCategories
+											delegate: Rectangle {
+												width: wallCatPopup.width - 12
+												height: 28
+												radius: 6
+												color: {
+													if (modelData === root.wallCategory) return Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.25)
+													if (catItemMouse.containsMouse) return root.hover(0.08)
+													return "transparent"
+												}
+												Text {
+													anchors.fill: parent
+													anchors.leftMargin: 10
+													verticalAlignment: Text.AlignVCenter
+													text: modelData
+													color: modelData === root.wallCategory ? root.walColor5 : root.walForeground
+													font.pixelSize: 11
+													font.family: "JetBrainsMono Nerd Font"
+													elide: Text.ElideRight
+												}
+												MouseArea {
+													id: catItemMouse
+													anchors.fill: parent
+													hoverEnabled: true
+													cursorShape: Qt.PointingHandCursor
+													onClicked: {
+														root.setWallCategory(modelData)
+														wallGridView.contentY = 0
+														wallCatPopup.close()
+														wallSearchInput.forceActiveFocus()
+													}
+												}
+											}
+										}
 									}
 								}
 							}
@@ -586,7 +594,7 @@ PanelWindow {
 							id: wallGridView
                             				anchors.fill: parent
                             				anchors.margins: 10
-                            				cellWidth: Math.floor(width / 3)
+							cellWidth: Math.floor(width / 4)
                             				cellHeight: cellWidth * 0.65 + 30
                             				boundsBehavior: Flickable.StopAtBounds
                             				clip: true
@@ -816,16 +824,6 @@ PanelWindow {
 								font.family: "JetBrainsMono Nerd Font"; 
 								opacity: 0.7 
 							}
-                            				Item { 
-								Layout.fillWidth: true 
-							}
-                            				Text { 
-								text: "tab apps"; 
-								color: root.walColor8; 
-								font.pixelSize: 10; 
-								font.family: "JetBrainsMono Nerd Font"; 
-								opacity: 0.7 
-							}
 							Item { 
 								Layout.fillWidth: true 
 							}
@@ -847,47 +845,49 @@ PanelWindow {
 		function onLauncherVisibleChanged() {
 			if (root.launcherVisible) {
 				searchInput.text = ""
-                		wallSearchInput.text = ""
-                		root.selectedIndex = 0
-                		root.wallSelectedIndex = 0
-                		appListView.contentY = 0
-                		wallGridView.contentY = 0
-                		loadUsageProc.running = true
-                		currentWallProc.running = true
-                		focusDelayTimer.start()
+				wallSearchInput.text = ""
+				root.wallCategory = "All"
+				root.selectedIndex = 0
+				root.wallSelectedIndex = 0
+				appListView.contentY = 0
+				wallGridView.contentY = 0
+				loadUsageProc.running = true
+				currentWallProc.running = true
+				Qt.callLater(function() {
+					if (root.activeTab === 0) searchInput.forceActiveFocus()
+					else {
+						root.loadWallpapers()
+						wallSearchInput.forceActiveFocus()
+					}
+				})
 			} else {
 				searchInput.text = ""
-                		wallSearchInput.text = ""
-                		searchInput.focus = false
-                		wallSearchInput.focus = false
+				wallSearchInput.text = ""
+				searchInput.focus = false
+				wallSearchInput.focus = false
 			}
+		}
+		function onActiveTabChanged() {
+			if (!root.launcherVisible) return
+			if (root.activeTab === 1) {
+				root.loadWallpapers()
+				wallSearchInput.forceActiveFocus()
+			} else {
+				searchInput.forceActiveFocus()
+			}
+		}
+		function onLauncherTextRequested(text) {
+			searchInput.text = text
+			searchInput.cursorPosition = text.length
+			searchInput.forceActiveFocus()
+		}
+		function onLauncherResultsChanged() {
+			if (root.selectedIndex >= root.launcherResults.length)
+				root.selectedIndex = Math.max(0, root.launcherResults.length - 1)
 		}
 		function onWallSelectedIndexChanged() {
 			if (root.activeTab === 1)
 			wallGridView.positionViewAtIndex(root.wallSelectedIndex, GridView.Contain)
-		}
-	}
-	Timer {
-		id: focusDelayTimer
-        	interval: 50
-        	repeat: false
-        	onTriggered: {
-			launcherPanel.WlrLayershell.keyboardFocus = WlrKeyboardFocus.Exclusive
-            		exclusiveReleaseTimer.start()
-		}
-	}
-	Timer {
-		id: exclusiveReleaseTimer
-        	interval: 100
-        	repeat: false
-        	onTriggered: {
-			if (root.activeTab === 0)
-                	searchInput.forceActiveFocus()
-			else {
-				if (!root.wallsLoaded) root.loadWallpapers()
-                		wallSearchInput.forceActiveFocus()
-			}
-			launcherPanel.WlrLayershell.keyboardFocus = WlrKeyboardFocus.OnDemand
 		}
 	}
 }

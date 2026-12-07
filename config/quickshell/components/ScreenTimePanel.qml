@@ -22,7 +22,7 @@ PanelWindow {
 	}
 	margins {
 		bottom: root.screenTimeVisible ? root.barGapV : -(implicitHeight + 20)
-		right: (6) + root.barInsetRight
+		right: (root.popRight(implicitWidth, screen)) + root.barInsetRight
 		top: root.screenTimeVisible ? root.barGapV : -(implicitHeight + 20)
 	}
 	implicitWidth: 400

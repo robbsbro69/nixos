@@ -1,6 +1,7 @@
 {pkgs, ...}: {
   home.packages = with pkgs; [
     eza
+    fd
     yazi
     pywal
     zoxide
@@ -10,5 +11,9 @@
     alsa-utils
     fastfetch
     brightnessctl
+
+    # windows exe support
+    wineWow64Packages.stable
+    winetricks
   ];
 }

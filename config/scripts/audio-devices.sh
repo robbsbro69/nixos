@@ -19,8 +19,8 @@ pw-dump 2>/dev/null | jq -r '
 	| select(.type == "PipeWire:Interface:Node")
 	| .info.props as $p
 	| select(($p["media.class"] // "") == "Audio/Sink" or ($p["media.class"] // "") == "Audio/Source")
-	| select((($p["node.name"] // "") | test("^effect_|qs_eq|filter-chain")) | not)
-	| select(($p["node.link-group"] // "") == "")
+	| select((($p["node.name"] // "") | test("^effect_|qs_eq|filter-chain|capture_internal")) | not)
+	| select((($p["node.link-group"] // "") | test("^filter-chain")) | not)
 	| [ (if $p["media.class"] == "Audio/Sink" then "sink" else "source" end),
 	    (.id | tostring),
 	    $p["node.name"],

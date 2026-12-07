@@ -42,7 +42,7 @@ hl.curve("stall", {
 hl.animation({
 	leaf = "windowsIn",
 	enabled = true,
-	speed = 3,
+	speed = 2,
 	bezier = "emphasizedDecel",
 	style = "popin 80%",
 })
@@ -53,10 +53,10 @@ hl.animation({
 	bezier = "emphasizedDecel",
 	style = "popin 90%",
 })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "emphasizedDecel", style = "slide" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 2, bezier = "emphasizedDecel", style = "slide" })
 
 -- ── Fade ──────────────────────────────────────────────────────
-hl.animation({ leaf = "fadeIn", enabled = true, speed = 3, bezier = "emphasizedDecel" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 2, bezier = "emphasizedDecel" })
 hl.animation({ leaf = "fadeOut", enabled = true, speed = 2, bezier = "emphasizedDecel" })
 hl.animation({ leaf = "fadeDim", enabled = true, speed = 4, bezier = "emphasizedDecel" })
 
@@ -70,7 +70,7 @@ hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 0.5, bezier = "men
 hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 2.7, bezier = "stall" })
 
 -- ── Workspaces ────────────────────────────────────────────────
-hl.animation({ leaf = "workspaces", enabled = true, speed = 7, bezier = "menu_decel", style = "slide" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 2, bezier = "menu_decel", style = "slide" })
 
 -- ── Special Workspaces ────────────────────────────────────────
 hl.animation({

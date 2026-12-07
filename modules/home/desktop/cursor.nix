@@ -1,8 +1,8 @@
 {pkgs, ...}: {
+  # color-scheme / gtk-theme are owned by config/scripts/theme.sh at runtime so
+  # the Quickshell light/dark toggle is not reset on every rebuild.
   dconf.settings = {
     "org/gnome/desktop/interface" = {
-      color-scheme = "prefer-dark";
-      gtk-theme = "catppuccin-mocha-pink-standard";
       cursor-theme = "Adwaita";
       cursor-size = 24;
     };

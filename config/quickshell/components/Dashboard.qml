@@ -19,7 +19,7 @@ PanelWindow {
     	margins {
     		top: (10) + root.barInsetTop
     		bottom: (root.barInsetBottom + 8)
-    		right: (root.dashboardVisible ? 6 : -450) + root.barInsetRight
+    		right: (root.dashboardVisible ? root.popRight(implicitWidth, screen) : -450) + root.barInsetRight
     	}
     	implicitWidth: 420
     	color: "transparent"
