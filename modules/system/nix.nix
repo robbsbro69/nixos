@@ -8,6 +8,9 @@
   nix.optimise.automatic = true;
 
   nix.settings = {
+    # 14 GiB RAM: keep peak compiler memory bounded (12x12 OOM'd the session)
+    max-jobs = 2;
+    cores = 4;
     experimental-features = ["nix-command" "flakes"];
     substituters = [
       "https://hyprland.cachix.org"

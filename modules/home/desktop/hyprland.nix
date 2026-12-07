@@ -3,9 +3,14 @@
   pkgs-unstable,
   hyprimate,
   hyprscreenshot,
+  quickshell,
   ...
 }: let
   system = pkgs.stdenv.hostPlatform.system;
+  # Upstream's build.sh calls python3 but doesn't list it in nativeBuildInputs.
+  hyprimatePkg = hyprimate.packages.${system}.default.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.python3];
+  });
   # Hyprland's own polkit agent (falls back to polkit-gnome if the binary moved)
   polkit-agent = pkgs.writeShellScriptBin "polkit-agent" ''
     for p in ${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent ${pkgs.hyprpolkitagent}/bin/hyprpolkitagent; do
@@ -37,7 +42,23 @@ in {
   };
   # Stable path for hl.plugin.load; the package is built against the pinned Hyprland.
   home.file.".local/share/hypr/hyprimate.so".source =
-    "${hyprimate.packages.${system}.default}/lib/hyprimate.so";
+    "${hyprimatePkg}/lib/hyprimate.so";
+
+  # Supervised so a crash or OOM collateral kills don't leave the bar missing.
+  systemd.user.services.quickshell = {
+    Unit = {
+      Description = "Quickshell";
+      PartOf = ["graphical-session.target"];
+      After = ["graphical-session.target"];
+      StartLimitIntervalSec = 0;
+    };
+    Service = {
+      ExecStart = "${quickshell.packages.${system}.default}/bin/quickshell -p %h/.config/quickshell";
+      Environment = ["QS_DROP_EXPENSIVE_FONTS=1"];
+      Restart = "always";
+      RestartSec = 2;
+    };
+  };
 
   home.packages = with pkgs; [
     hyprlock

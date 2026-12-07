@@ -11,7 +11,7 @@ hl.on("hyprland.start", function()
 		"polkit-agent",  -- hyprpolkitagent (falls back to polkit-gnome)
 		"kdeconnect-indicator",
 		"systemctl --user start blueman-applet",  -- persistent BlueZ pairing agent
-		"sleep 1 && QS_DROP_EXPENSIVE_FONTS=1 quickshell -p /home/alpha/.config/quickshell",
+		"systemctl --user restart quickshell",   -- supervised (Restart=always)
 	}
 
 	for _, cmd in ipairs(startup) do
