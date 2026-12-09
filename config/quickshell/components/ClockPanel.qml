@@ -12,16 +12,18 @@ PanelWindow {
 	visible: true
 	exclusionMode: ExclusionMode.Ignore
 	anchors {
-		bottom: root.barPosition !== "top"
-		left: root.barStyle !== "i3"
-		right: root.barStyle === "i3"
-		top: root.barPosition === "top"
+		top: root.barVertical ? true : root.barPosition === "top"
+		bottom: root.barVertical ? false : root.barPosition !== "top"
+		left: root.barVertical ? root.barPosition === "left" : root.barStyle !== "i3"
+		right: root.barVertical ? root.barPosition === "right" : root.barStyle === "i3"
 	}
 	margins {
-		bottom: root.clockPanelVisible ? root.barGapV : -350
-		left: (root.clockPanelVisible ? 6 : -(implicitWidth + 20)) + root.barInsetLeft
-		right: (root.clockPanelVisible ? root.popRightAt(popC, implicitWidth, screen) : -(implicitWidth + 20)) + root.barInsetRight
-		top: root.clockPanelVisible ? root.barGapV : -350
+		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.clockPanelVisible ? root.barGapV : -350)
+		bottom: root.barVertical ? 0 : (root.clockPanelVisible ? root.barGapV : -350)
+		left: root.barVertical && root.barPosition === "left" ? (root.clockPanelVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth))
+			: ((root.clockPanelVisible ? 6 : -(implicitWidth + 20)) + root.barInsetLeft)
+		right: root.barVertical && root.barPosition === "right" ? (root.clockPanelVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth))
+			: ((root.clockPanelVisible ? root.popRightAt(popC, implicitWidth, screen) : -(implicitWidth + 20)) + root.barInsetRight)
 	}
 	// remember where it was opened from (i3 style), so it doesn't follow later clicks
 	property real popC: -1

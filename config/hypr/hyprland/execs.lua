@@ -1,8 +1,12 @@
 -- ~/.config/hypr/hyprland/execs.lua
 hl.on("hyprland.start", function()
 	local startup = {
+		-- Keep the systemd user manager's environment complete: without
+		-- XDG_SESSION_TYPE, Chromium/Electron apps launched by user services
+		-- (quickshell) cannot pick Wayland and exit silently.
+		"dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE",
 		"ssh-add /home/alpha/.ssh/id_ed25519",
-		"awww-daemon",
+		"hyprpaper",
 		"wal --theme catppuccin-mocha-pink -n -q",
 		"/home/alpha/.config/scripts/nightlight.sh restore",
 		"systemctl --user start hypridle || pidof hypridle >/dev/null || hypridle",

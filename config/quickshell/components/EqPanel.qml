@@ -15,15 +15,19 @@ PanelWindow {
 	visible: true
 	exclusionMode: ExclusionMode.Ignore
 	anchors {
-		bottom: root.barPosition !== "top"
-		right: true
-		top: root.barPosition === "top"
+		top: root.barVertical ? true : root.barPosition === "top"
+		bottom: root.barVertical ? false : root.barPosition !== "top"
+		left: root.barVertical ? root.barPosition === "left" : false
+		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		bottom: root.eqVisible ? root.barGapV : -(implicitHeight + 20)
-		right: (root.popRight(implicitWidth, screen)) + root.barInsetRight
-		top: root.eqVisible ? root.barGapV : -(implicitHeight + 20)
+		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.eqVisible ? root.barGapV : -(implicitHeight + 20))
+		bottom: root.barVertical ? 0 : (root.eqVisible ? root.barGapV : -(implicitHeight + 20))
+		left: root.barVertical && root.barPosition === "left" ? (root.eqVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : 0
+		right: root.barVertical && root.barPosition === "right" ? (root.eqVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : (root.popRight(implicitWidth, screen)) + root.barInsetRight
 	}
+	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	implicitWidth: 470
 	implicitHeight: card.implicitHeight
 	color: "transparent"

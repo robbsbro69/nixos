@@ -12,13 +12,16 @@ PanelWindow {
     	exclusionMode: ExclusionMode.Ignore
     	anchors {
     		top: true
-    		right: true
     		bottom: true
+    		left: root.barVertical ? root.barPosition === "left" : false
+    		right: root.barVertical ? root.barPosition === "right" : true
     	}
     	margins {
     		top: (10) + root.barInsetTop
     		bottom: (root.barInsetBottom + 8)
-    		right: (root.notifCenterVisible ? root.popRight(implicitWidth, screen) : -370) + root.barInsetRight
+    		left: root.barVertical && root.barPosition === "left" ? (root.notifCenterVisible ? root.sideOpenX() : -370) : 0
+    		right: root.barVertical && root.barPosition === "right" ? (root.notifCenterVisible ? root.sideOpenX() : -370)
+    			: ((root.notifCenterVisible ? root.popRight(implicitWidth, screen) : -370) + root.barInsetRight)
     	}
 	implicitWidth: 340
     	color: "transparent"
@@ -27,11 +30,12 @@ PanelWindow {
 	? WlrKeyboardFocus.OnDemand
 	: WlrKeyboardFocus.None
 	Behavior on margins.right {
-		NumberAnimation { 
-			duration: 300; 
-			easing.type: Easing.OutCubic 
+		NumberAnimation {
+			duration: 300;
+			easing.type: Easing.OutCubic
 		}
 	}
+	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	function formatTime(date) {
 		if (!date) return ""
         	var d = new Date(date)

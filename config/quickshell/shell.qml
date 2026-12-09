@@ -81,8 +81,14 @@ ShellRoot {
 	// i3 style: popups open under the block that was clicked (Bar.qml sets i3PopCenter)
 	property real i3PopCenter: -1
 	// non-i3 styles: where the mouse last was over a bar notch; copied into i3PopCenter when a panel opens
+	// i3PopCenter is the anchor along the bar: x on a horizontal bar, y on a side bar
 	property real notchHoverX: -1
-	function _popSnap(open) { if (open && barStyle !== "i3" && !barVertical && notchHoverX >= 0) i3PopCenter = notchHoverX }
+	property real notchHoverY: -1
+	function _popSnap(open) {
+		if (!open || barStyle === "i3") return
+		if (barVertical) { if (notchHoverY >= 0) i3PopCenter = notchHoverY }
+		else if (notchHoverX >= 0) i3PopCenter = notchHoverX
+	}
 	Connections {   // popalign4
 		target: root
 		function onBtVisibleChanged() { root._popSnap(root.btVisible) }
@@ -104,15 +110,27 @@ ShellRoot {
 		function onWifiVisibleChanged() { root._popSnap(root.wifiVisible) }
 	}
 	function popRightAt(c, w, scr) {
-		if (barVertical || c < 0) return 6
+		if (barVertical) return barInsetRight + 8
+		if (c < 0) return 6
 		var sw = scr ? scr.width : 1920
 		return Math.max(6, Math.min(sw - w - 6, sw - c - w / 2))
 	}
 	function popRight(w, scr) {
-		if (barVertical || i3PopCenter < 0) return 6
+		if (barVertical) return barInsetRight + 8
+		if (i3PopCenter < 0) return 6
 		var sw = scr ? scr.width : 1920
 		return Math.max(6, Math.min(sw - w - 6, sw - i3PopCenter - w / 2))
 	}
+	// side-bar panels: vertical offset around the clicked notch, clamped on screen
+	function popTop(h, scr) {
+		var sh = scr ? scr.height : 1080
+		var gap = 8 + barInsetTop
+		if (!barVertical || i3PopCenter < 0) return gap
+		return Math.max(gap, Math.min(sh - h - gap - barInsetBottom, i3PopCenter - h / 2))
+	}
+	// left/right margin for a panel that opens beside a side bar
+	function sideOpenX() { return (barPosition === "left" ? barInsetLeft : barInsetRight) + 8 }
+	function sideClosedX(w) { return -(w + 20) }
 	function card(a)  { return lightMode ? Qt.rgba(walForeground.r, walForeground.g, walForeground.b, a * 0.13) : Qt.rgba(0, 0, 0, a) }
 	function hover(a) { return lightMode ? Qt.rgba(walForeground.r, walForeground.g, walForeground.b, Math.min(0.16, a * 0.3)) : Qt.rgba(1, 1, 1, a) }
 	function setTheme(k) {
@@ -127,7 +145,7 @@ ShellRoot {
 	}
 
 	// ── Bar: position + visibility ── qs-update:v13 (state/bar) ──
-	property string barPosition: "bottom"      // top | bottom
+	property string barPosition: "bottom"      // top | bottom | left | right
 	property string barStyle: "default"        // default | i3 | minimal
 	property string barMode: "shown"           // shown | auto (hide until the edge is touched) | hidden
 	property bool barPeek: false
@@ -289,13 +307,13 @@ ShellRoot {
 	readonly property int barInsetRight: barPosition === "right" && barMode !== "hidden" ? barThickness : 0
 	readonly property int barGapV: barInsetTop + barInsetBottom + 8
 	function setBarPosition(p) {
-		if (p === "left" || p === "right") p = "bottom"
-		if (["top", "bottom"].indexOf(p) < 0) return
+		if (["top", "bottom", "left", "right"].indexOf(p) < 0) return
 		barPosition = p
 		saveBar()
 	}
 	function cycleBarPosition() {
-		setBarPosition(barPosition === "top" ? "bottom" : "top")
+		var order = ["top", "right", "bottom", "left"]
+		setBarPosition(order[(order.indexOf(barPosition) + 1) % order.length])
 	}
 	function setBarMode(m) {
 		if (["shown", "auto", "hidden"].indexOf(m) < 0) return
@@ -1224,7 +1242,7 @@ ShellRoot {
 	// bar scroll: next/previous existing workspace, no wrap-around, one step per gesture
 	property real _wsScrollAt: 0
 	function wsScroll(dir) {
-		if (Date.now() - _wsScrollAt < 200) return
+		if (Date.now() - _wsScrollAt < 50) return
 		_wsScrollAt = Date.now()
 		var cur = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
 		var ids = Hyprland.workspaces.values.map(function(w) { return w.id })
@@ -1555,13 +1573,13 @@ ShellRoot {
 		Quickshell.execDetached(["kitty", "-e", "comma", exe])
 	}
 
-	// ── Wallpaper application (swww + blur only, no wal) ─────────────────
+	// ── Wallpaper application (hyprpaper + blur only, no wal) ─────────────────
 	function applyWallpaper(wallpaper) {
 		root.currentWallpaper = wallpaper.path
 		root.launcherVisible = false
 		root.walApplying = true
 		applyWallProc.command = ["bash", "-c",   // secfix: path passed as $1
-			'pkill "^.?mpvpaper" 2>/dev/null; ln -sf -- "$1" "$2/current" && awww img "$1" --transition-type any --transition-duration 2',
+			'pkill "^.?mpvpaper" 2>/dev/null; ln -sf -- "$1" "$2/current" && hyprctl hyprpaper wallpaper ",$1,cover" >/dev/null',
 			"_", wallpaper.path, root.wallpaperPath]
 		applyWallProc.running = true
 	}
@@ -1645,7 +1663,7 @@ ShellRoot {
 		id: walStepBlur
 		command: {
 			var wp = root.currentWallpaper   // secfix: no shell
-			return ["convert", wp + (wp.endsWith(".gif") ? "[0]" : ""), "-resize", "1920x", "-blur", "0x8", "-quality", "85",
+			return ["convert", wp + (wp.endsWith(".gif") ? "[0]" : ""), "-resize", "1920x", "-blur", "0x5", "-quality", "85",
 				root.wallpaperPath + "/.current-blurred.jpg"]
 		}
 		onExited: root.walApplying = false
@@ -2121,8 +2139,7 @@ ShellRoot {
 			onRead: data => {
 				var p = data.trim().split(" ")
 				if (p.indexOf("float") >= 0) root.barFloating = true
-				if (["top", "bottom"].indexOf(p[0]) >= 0) root.barPosition = p[0]
-				else if (p[0] === "left" || p[0] === "right") root.barPosition = "bottom"
+				if (["top", "bottom", "left", "right"].indexOf(p[0]) >= 0) root.barPosition = p[0]
 				if (["default", "i3"].indexOf(p[2]) >= 0) root.barStyle = p[2]
 				if (["opaque", "transparent", "blur"].indexOf(p[3]) >= 0) root.barOpacity = p[3]
 				if (["shown", "auto", "hidden"].indexOf(p[1]) >= 0) root.barMode = p[1]

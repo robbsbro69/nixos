@@ -14,18 +14,22 @@ PanelWindow {
 	visible: true
 	exclusionMode: ExclusionMode.Ignore
 	anchors {
-		bottom: root.barPosition !== "top"
-		right: true
-		top: root.barPosition === "top"
+		top: root.barVertical ? true : root.barPosition === "top"
+		bottom: root.barVertical ? false : root.barPosition !== "top"
+		left: root.barVertical ? root.barPosition === "left" : false
+		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		bottom: root.recordMenuVisible ? root.barGapV : -(implicitHeight + 20)
-		right: (root.popRightAt(popC, implicitWidth, screen)) + root.barInsetRight
-		top: root.recordMenuVisible ? root.barGapV : -(implicitHeight + 20)
+		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.recordMenuVisible ? root.barGapV : -(implicitHeight + 20))
+		bottom: root.barVertical ? 0 : (root.recordMenuVisible ? root.barGapV : -(implicitHeight + 20))
+		left: root.barVertical && root.barPosition === "left" ? (root.recordMenuVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : 0
+		right: root.barVertical && root.barPosition === "right" ? (root.recordMenuVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : (root.popRightAt(popC, implicitWidth, screen)) + root.barInsetRight
 	}
 	// remember where it was opened from (i3 style), so it doesn't follow later clicks
 	property real popC: -1
 	Connections { target: root; function onRecordMenuVisibleChanged() { if (root.recordMenuVisible) popC = root.i3PopCenter } }
+	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	implicitWidth: 300
 	property string recCamera: "off"            // off | front | back  (state/record-camera)
 	FileView {

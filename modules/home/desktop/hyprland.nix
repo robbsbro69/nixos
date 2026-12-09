@@ -3,6 +3,7 @@
   pkgs-unstable,
   hyprimate,
   hyprscreenshot,
+  hyprpaper,
   quickshell,
   ...
 }: let
@@ -54,7 +55,7 @@ in {
     };
     Service = {
       ExecStart = "${quickshell.packages.${system}.default}/bin/quickshell -p %h/.config/quickshell";
-      Environment = ["QS_DROP_EXPENSIVE_FONTS=1"];
+      Environment = ["QS_DROP_EXPENSIVE_FONTS=1" "XDG_SESSION_TYPE=wayland"];
       Restart = "always";
       RestartSec = 2;
     };
@@ -67,7 +68,7 @@ in {
     hyprpicker
     hyprpolkitagent
     hyprscreenshot.packages.${system}.default
-    awww
+    hyprpaper.packages.${system}.default
     cliphist
     polkit_gnome
     mpvpaper

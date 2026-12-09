@@ -58,25 +58,30 @@ hl.config({
 		dim_inactive = false, -- was true
 		dim_strength = 0.1,
 		shadow = {
-			enabled = false, -- was true
+			enabled = true,
 			range = 20,
 			render_power = 3,
-			color = "rgba(00000066)",
+			color = "rgba(000000aa)",
 		},
 		blur = {
 			enabled = true,
-			size = 5,
-			passes = 3,
+			size = 2,
+			passes = 2,
 			new_optimizations = true,
 			xray = true,
-			popups = true,
-			vibrancy = 0.17,
+			special = true, -- blur the Super+` drop-down terminal backdrop
+			vibrancy = 0.10,
 			vibrancy_darkness = 0.2,
-			contrast = 1.1,
-			brightness = 0.9,
+			contrast = 1.0,
+			brightness = 0.85,
 			variant = "drops",
 			drops = {
-				speed = 6,
+				speed = 4,
+			},
+			glass = {
+				refraction = 10.0, -- droplet displacement (max 20)
+				roughness = 0.8, -- droplet relief / lighting
+				size = 40.0, -- droplet pattern size
 			},
 		},
 	},

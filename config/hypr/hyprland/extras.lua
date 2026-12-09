@@ -47,9 +47,6 @@ hl.config({
 	},
 })
 
--- ── Workspace rules ───────────────────────────────────────────
--- going to an empty workspace 3 starts Spotify there (it already lands on 3)
-
 -- ── Colour picker ─────────────────────────────────────────────
 hl.bind(mod .. " + SHIFT + C", exec('c=$(hyprpicker -a -f hex) && notify-send -a Colour "$c" "copied to clipboard"'), { description = "Pick a colour from the screen" })
 
@@ -60,6 +57,6 @@ hl.bind(mod .. " + ALT + W", exec("vidwall toggle"), { description = "Video wall
 hl.on("workspace.created", function(ws)
 if not ws or not ws.is_empty then return end
 local name = tostring(ws.name or "")
-if name == "special:term" or name == "term" then hl.exec_cmd("kitty --class scratch-term")
-elseif ws.id == 3 then hl.exec_cmd("true") end
+if name == "special:term" or name == "term" then hl.exec_cmd("kitty --class scratch-term") end
 end)
+

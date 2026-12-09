@@ -12,16 +12,16 @@ PanelWindow {
 	visible: true
 	exclusionMode: ExclusionMode.Ignore
 	anchors {
-		bottom: root.barPosition !== "top"
-		left: true
-		right: true
-		top: root.barPosition === "top"
+		top: root.barVertical ? true : root.barPosition === "top"
+		bottom: root.barVertical ? false : root.barPosition !== "top"
+		left: root.barVertical ? root.barPosition === "left" : true
+		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		bottom: root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40)
-		left: (0) + root.barInsetLeft
-		right: (0) + root.barInsetRight
-		top: root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40)
+		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40))
+		bottom: root.barVertical ? 0 : (root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40))
+		left: root.barVertical && root.barPosition === "left" ? (root.musicVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : ((0) + root.barInsetLeft)
+		right: root.barVertical && root.barPosition === "right" ? (root.musicVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : ((0) + root.barInsetRight)
 	}
 	implicitWidth: 400
 	implicitHeight: musicPanel.gifSelectorOpen
@@ -45,6 +45,8 @@ PanelWindow {
 			easing.type: Easing.OutCubic
 		}
 	}
+	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	Behavior on implicitHeight {
 		NumberAnimation {
 			duration: 200
@@ -346,8 +348,9 @@ PanelWindow {
 		}
 		Column {
 			// under the bar's music component (falls back to centred)
-			x: root.musicAnchorX < 0 ? (parent.width - width) / 2
-				: Math.max(8, Math.min(parent.width - width - 8, root.musicAnchorX - root.barInsetLeft - width / 2))
+			x: root.barVertical ? (parent.width - width) / 2
+				: (root.musicAnchorX < 0 ? (parent.width - width) / 2
+				: Math.max(8, Math.min(parent.width - width - 8, root.musicAnchorX - root.barInsetLeft - width / 2)))
 			spacing: 8
 			Rectangle {
 				id: musicCard

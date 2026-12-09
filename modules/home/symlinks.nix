@@ -15,6 +15,7 @@
     starship = "starship";
     fastfetch = "fastfetch";
     quickshell = "quickshell";
+    zed = "zed";
   };
 in {
   xdg.configFile =

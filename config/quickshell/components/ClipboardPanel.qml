@@ -12,13 +12,16 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     anchors {
     	top: true
-    	right: true
     	bottom: true
+    	left: root.barVertical ? root.barPosition === "left" : false
+    	right: root.barVertical ? root.barPosition === "right" : true
     }
     margins {
     	top: (10) + root.barInsetTop
     	bottom: (root.barInsetBottom + 8)
-    	right: (root.clipboardVisible ? root.popRight(implicitWidth, screen) : -420) + root.barInsetRight
+    	left: root.barVertical && root.barPosition === "left" ? (root.clipboardVisible ? root.sideOpenX() : -420) : 0
+    	right: root.barVertical && root.barPosition === "right" ? (root.clipboardVisible ? root.sideOpenX() : -420)
+    		: ((root.clipboardVisible ? root.popRight(implicitWidth, screen) : -420) + root.barInsetRight)
     }
     implicitWidth: 390
     color: "transparent"
@@ -28,6 +31,9 @@ PanelWindow {
         : WlrKeyboardFocus.None
 
     Behavior on margins.right {
+        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+    }
+    Behavior on margins.left {
         NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
     }
 

@@ -11,14 +11,17 @@ PanelWindow {
     	visible: true
     	exclusionMode: ExclusionMode.Ignore
 	anchors {
-		bottom: root.barPosition !== "top"
-		right: true
-		top: root.barPosition === "top"
+		top: root.barVertical ? true : root.barPosition === "top"
+		bottom: root.barVertical ? false : root.barPosition !== "top"
+		left: root.barVertical ? root.barPosition === "left" : false
+		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		bottom: root.btVisible ? root.barGapV : -350
-		right: (root.btVisible ? root.popRightAt(popC, implicitWidth, screen) : -350) + root.barInsetRight
-		top: root.btVisible ? root.barGapV : -350
+		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.btVisible ? root.barGapV : -350)
+		bottom: root.barVertical ? 0 : (root.btVisible ? root.barGapV : -350)
+		left: root.barVertical && root.barPosition === "left" ? (root.btVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : 0
+		right: root.barVertical && root.barPosition === "right" ? (root.btVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth))
+			: ((root.btVisible ? root.popRightAt(popC, implicitWidth, screen) : -350) + root.barInsetRight)
 	}
 	// remember where it was opened from (i3 style), so it doesn't follow later clicks
 	property real popC: -1
@@ -34,6 +37,7 @@ PanelWindow {
 			easing.type: Easing.OutCubic 
 		} 
 	}
+	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	Item {
 		anchors.fill: parent
 		focus: root.btVisible

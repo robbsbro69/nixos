@@ -36,6 +36,15 @@
     hyprscreenshot = {
       url = "github:hyprwm/hyprscreenshot";
     };
+    hyprpaper = {
+      url = "github:hyprwm/hyprpaper";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      # hyprpaper itself needs no update for GIFs, but it must link against
+      # hyprgraphics/hyprtoolkit >= 0.8.0 (GIF decode + animated images).
+      # Reuse the 0.8.0 pair already pinned by hyprscreenshot.
+      inputs.hyprgraphics.follows = "hyprscreenshot/hyprgraphics";
+      inputs.hyprtoolkit.follows = "hyprscreenshot/hyprtoolkit";
+    };
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -56,6 +65,7 @@
     hyprland-plugins,
     hyprimate,
     hyprscreenshot,
+    hyprpaper,
     ...
   }: let
     system = "x86_64-linux";
@@ -89,6 +99,7 @@
                 hyprland-plugins
                 hyprimate
                 hyprscreenshot
+                hyprpaper
                 ;
             };
             backupFileExtension = "backup";

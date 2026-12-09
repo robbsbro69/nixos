@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+{pkgs, pkgs-unstable, ...}: {
   home.packages = with pkgs; [
     clang-tools # clangd for C/C++
     pyright     # Python
@@ -13,6 +13,7 @@
     lua-language-server
     prettier
     arduino-ide
+    pkgs-unstable.zed-editor # newer than stable's 1.25.x; binary is `zeditor`
   ];
 
   programs.vscode = {

@@ -6,14 +6,21 @@ hl.window_rule({
 	no_shadow = true,
 })
 
+-- No glow halo on floating windows/dialogs (the peak shadow reads as a
+-- blurry box around popups). The file-chooser rules below keep their
+-- explicit no_blur, which is still needed.
+hl.window_rule({ match = { float = true }, no_shadow = true })
+
+-- Floating dialogs/menus should stay fully opaque. Without the overrides the
+-- global inactive_opacity (peak.lua) makes them see-through, which shows the
+-- page/wallpaper through X11 popups. Per-pixel transparency (kitty) still works.
+hl.window_rule({ match = { float = true }, opacity = "1.0 override 1.0 override 1.0 override" })
+
 -- Rounding for all floating windows
 hl.window_rule({
 	match = { float = true },
 	rounding = 4,
 })
-
--- Kitty — keep terminal background crisp (no compositor blur)
-hl.window_rule({ match = { class = "^(kitty|scratch-term)$" }, no_blur = true })
 
 -- Screen sharing indicator — float, pin, bottom-center
 hl.window_rule({
@@ -61,22 +68,44 @@ hl.window_rule({ match = { class = "^(zen-beta|zen)$" }, suppress_event = "activ
 hl.window_rule({ match = { class = "^(obsidian)$" }, workspace = "2 silent" })
 hl.window_rule({ match = { class = "^(obsidian)$" }, suppress_event = "activate" })
 
--- Start Spotify in workspace 3
-hl.window_rule({ match = { title = "^(Spotify( Premium)?)$" }, workspace = "3 silent" })
+-- Start Spotify in workspace 3 and follow it there
+hl.window_rule({ match = { title = "^(Spotify( Premium)?)$" }, workspace = "3" })
 
 -- Fix XWayland apps
 hl.window_rule({ match = { xwayland = true }, rounding = 0 })
+-- No blur behind X11 popups/menus: Chromium/Electron draw their drop shadow as
+-- translucent pixels, and X11 popups take the normal window-blur path (they are
+-- not xdg_popups, so decoration:blur:popups does not cover them).
+hl.window_rule({ match = { xwayland = true, float = true }, no_blur = true })
 hl.window_rule({
 	match = { class = "^(.*jetbrains.*)$", title = "^(Confirm Exit|Open Project|win424|win201|splash)$" },
 	center = true,
 })
 hl.window_rule({ match = { class = "^(.*jetbrains.*)$", title = "^(splash)$" }, size = "640 400" })
 
+-- File choosers (GTK portal + Zen's in-process picker): real floating dialog,
+-- centred inside the bar's reserved work area, and no "peak" pink glow halo
+-- (the floating-window shadow reads as a blurry box around the popup).
+hl.window_rule({
+	match = { class = "^(xdg-desktop-portal-gtk)$" },
+	float = true,
+	center = true,
+	no_shadow = true,
+	no_blur = true,
+})
+hl.window_rule({
+	match = { class = "^(zen|zen-beta)$", title = "^(File Upload|Open File|Save File|Select File)$" },
+	float = true,
+	center = true,
+	no_shadow = true,
+	no_blur = true,
+})
+
 -- Dim around dialogs
 hl.window_rule({ match = { class = "^(gcr-prompter)$" }, dim_around = true })
 hl.window_rule({ match = { class = "^(xdg-desktop-portal-gtk)$" }, dim_around = true })
 hl.window_rule({ match = { class = "^(.*polkit.*)$" }, dim_around = true })
-hl.window_rule({ match = { class = "^(zen)$", title = "^(File Upload)$" }, dim_around = true })
+hl.window_rule({ match = { class = "^(zen|zen-beta)$", title = "^(File Upload)$" }, dim_around = true })
 
 -- ── Layer Rules ───────────────────────────────────────────────
 hl.layer_rule({

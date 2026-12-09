@@ -22,7 +22,7 @@ in {
 
   xdg.desktopEntries.spotify = {
     name = "Spotify";
-    exec = "spotify --no-zygote %U";
+    exec = "/home/alpha/.config/scripts/spotify-ensure.sh %U";
     icon = "spotify-client";
     terminal = false;
     categories = ["Audio" "Music"];

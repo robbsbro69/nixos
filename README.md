@@ -118,11 +118,11 @@ nixos-dotfiles/
 
 ## The bar
 
-Top or bottom, picked from the bar menu (`󰏘` button or `Super+Ctrl+B`). Settings are saved and restored at login.
+Top, bottom, left or right, picked from the bar menu (`󰏘` button or `Super+Ctrl+B`). Settings are saved and restored at login.
 
 | Setting      | Options                                                                         |
 | ------------ | ------------------------------------------------------------------------------- |
-| Position     | Top · Bottom (`Super+Shift+B` flips)                                            |
+| Position     | Top · Bottom · Left · Right (`Super+Shift+B` cycles)                           |
 | Visibility   | Always · Auto-hide (touch the edge) · Hidden (`Super+B` toggles)                |
 | Style        | **Default** · **i3bar** · **Enjoy** (Default without the work components) |
 | Layout       | Attached · Floating (equal gap on every side, square corners)                   |
@@ -150,6 +150,8 @@ Top or bottom, picked from the bar menu (`󰏘` button or `Super+Ctrl+B`). Setti
 | Dashboard        | Dashboard                  | Notification center |                                    |
 
 While something plays, a mirrored cava visualizer runs behind the whole bar (attached layout).
+
+On **Left** or **Right**, the bar becomes a vertical sidebar: the left/top group stacks from the top, the right/bottom group stacks from the bottom, and the media notch sits in the free space between them. Panels open beside the sidebar, anchored to the component that was clicked. The lyrics ticker and full-width cava stay horizontal-only; the compact media notch is used instead.
 
 ### i3bar style
 
@@ -247,7 +249,7 @@ Colours come from official palettes defined once in `shell.qml` (`palettes`, exp
 
 The rest of the desktop is Catppuccin Mocha Pink: GTK, SDDM, Plymouth, Spicetify, Zen, Starship, Yazi, rmpc, mpv, fzf. Hyprland runs `wal --theme catppuccin-mocha-pink` at startup for the pywal templates. The light/dark toggle also flips the desktop colour-scheme hint and the GTK3 theme via `config/scripts/theme.sh`.
 
-Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories in the picker (`good/`, `nixos/`, `sketchy/`, `human/`, …); images at the top level show up under **Uncategorized**. Picking one runs `awww img` with a transition, links it as `~/wallpapers/current` and writes a blurred copy for hyprlock. `Super+W` opens the wallpaper picker; `Super+Shift+W` plays a shuffled queue across every folder. For a single category, run `~/.config/scripts/random-wallpaper.sh <category>` (e.g. `random-wallpaper.sh nixos`).
+Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories in the picker (`good/`, `nixos/`, `sketchy/`, `human/`, …); images at the top level show up under **Uncategorized**. Picking one hands it to `hyprpaper` (animated GIFs play in place), links it as `~/wallpapers/current` and writes a blurred copy for hyprlock. `Super+W` opens the wallpaper picker; `Super+Shift+W` plays a shuffled queue across every folder. For a single category, run `~/.config/scripts/random-wallpaper.sh <category>` (e.g. `random-wallpaper.sh nixos`).
 
 ---
 
@@ -256,10 +258,10 @@ Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories
 Hyprland is pinned to the `v0.57.2` tag in `flake.nix`, and the whole config is Lua. `hyprland.lua` requires `monitors`, `env`, `execs`, `general`, `mocha`, `animations`, `gestures`, `keybinds`, `rules` and `extras` from `config/hypr/hyprland/`, with `peak` loaded last so it can override the base look.
 
 - **Peak look** — `peak.lua` sets gaps 4/8 and 10 px rounding, a **rotating Catppuccin gradient border** on the active window (pink → mauve → blue via a looping `borderangle` animation), a soft pink glow, and a faint shadow plus gentle dim (`inactive_opacity` 0.92) on inactive windows. Window pop-in is a little bouncier and the border / shadow / dim changes fade smoothly. Comment out `require("hyprland/peak")` in `hyprland.lua` to turn it off; the main knobs are `dim_strength`, `inactive_opacity`, the shadow `range` / colours and the `borderangle` speed.
-- **Base look** — the blur is kept (including the `drops` variant), along with wobbly windows (`decoration.wobble`) and the Material-style expressive / emphasized curves in `animations.lua`.
+- **Base look** — the blur is kept, including the `drops` variant tuned through `decoration.blur.glass` (`refraction` 10, `roughness` 0.8) so kitty and the scratch terminal get animated rain-on-glass while opaque windows stay untouched; `blur.special` is on for the `Super+backtick` drop-down terminal. Wobbly windows (`decoration.wobble`) and the Material-style expressive / emphasized curves in `animations.lua` are also on.
 - **Portals** — `programs.hyprland.portalPackage` comes from the Hyprland flake, so the compositor and its `xdg-desktop-portal-hyprland` always match. `xdg-desktop-portal-gtk` stays in `xdg.portal.extraPortals` for file pickers. Home Manager's Hyprland is disabled (`package = null`, `portalPackage = null`), leaving exactly one compositor and one matching portal.
 - **Monitors** — external only right now: `HDMI-A-1` 1920×1080@60, `eDP-1` disabled. Dual-screen (laptop at 144 Hz + HDMI side by side) and laptop-only layouts are kept commented in `monitors.lua`.
-- **Startup** — ssh-add, `awww-daemon`, pywal, night light restore, hypridle, cliphist watchers, polkit agent, Quickshell.
+- **Startup** — ssh-add, `hyprpaper` (built against hyprgraphics/hyprtoolkit ≥ 0.8.0, so GIF wallpapers animate), pywal, night light restore, hypridle, cliphist watchers, polkit agent, Quickshell.
 - **Idle** — dim at 4 min, lock at 8 min, screen off at 8.5 min.
 - **Gestures** — 3-finger vertical: switch workspace · 3-finger horizontal: scroll-move · 4-finger pinch out / in: fullscreen on / off.
 - **Extras** — `extras.lua` adds a drop-down terminal scratchpad (`Super+backtick`), a general scratchpad (`Super+Z`), tabbed window groups (`Super+G`, `Super+period` / `Super+comma`), terminal swallow, a colour picker (`Super+Shift+C`) and a video-wallpaper toggle via `mpvpaper` (`Super+Alt+W`).
@@ -316,7 +318,7 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 | `Super+Shift+N`                        | Sticky notes                        |
 | `Super+I`                              | Network usage panel                 |
 | `Super+P`                              | Pomodoro panel                      |
-| `Super+B` / `Super+Shift+B` / `Super+Ctrl+B` | Bar show-hide / flip top-bottom / bar menu |
+| `Super+B` / `Super+Shift+B` / `Super+Ctrl+B` | Bar show-hide / cycle position / bar menu |
 | `Super+Shift+R`                        | Screen recorder menu                |
 | `Super+R` / `Super+Alt+R` / `Super+Ctrl+R` | Record external / laptop / region |
 | `Super+Tab`                            | Workspace overview                  |

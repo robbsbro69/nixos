@@ -14,12 +14,15 @@ PanelWindow {
     	anchors {
     		top: true
     		bottom: true
-    		right: true
+    		left: root.barVertical ? root.barPosition === "left" : false
+    		right: root.barVertical ? root.barPosition === "right" : true
     	}
     	margins {
     		top: (10) + root.barInsetTop
     		bottom: (root.barInsetBottom + 8)
-    		right: (root.dashboardVisible ? root.popRight(implicitWidth, screen) : -450) + root.barInsetRight
+    		left: root.barVertical && root.barPosition === "left" ? (root.dashboardVisible ? root.sideOpenX() : -450) : 0
+    		right: root.barVertical && root.barPosition === "right" ? (root.dashboardVisible ? root.sideOpenX() : -450)
+    			: ((root.dashboardVisible ? root.popRight(implicitWidth, screen) : -450) + root.barInsetRight)
     	}
     	implicitWidth: 420
     	color: "transparent"
@@ -31,6 +34,7 @@ PanelWindow {
 			easing.type: Easing.OutCubic 
 		} 
 	}
+	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
     	property int cpuVal: 0
     	property int ramVal: 0
     	property int diskVal: 0

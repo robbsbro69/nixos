@@ -45,8 +45,8 @@ PanelWindow {
 	// side bar: shrink both ends + media only if they'd overlap
 	readonly property bool enjoy: root.barStyle === "enjoy"   // Enjoy = Default look minus the work stuff
 	readonly property string style: enjoy ? "default" : root.barStyle
-	readonly property int secGap: style === "islands" ? 6 : style === "i3" ? 1 : style === "minimal" ? 2 : 4   // space between components
-	readonly property int pad: style === "i3" ? 10 : style === "minimal" ? 8 : 12    // padding inside a component
+	readonly property int secGap: style === "islands" ? 3 : style === "i3" ? 1 : style === "minimal" ? 1 : 2   // space between components
+	readonly property int pad: style === "i3" ? 8 : style === "minimal" ? 6 : 8    // padding inside a component
 	readonly property int iconW: style === "default" || style === "islands" ? 28 : 24                        // icon-only components
 	readonly property real vertNeed: leftSection.height + rightSection.height + (bar.mediaText !== "" ? mediaNotch.height + 2 * secGap + 6 : 0) + 16
 	// side bar: media goes in the free space between both ends, never on top of them
@@ -114,13 +114,19 @@ Item {
 			}
 		}
 	}
-    	property color notchColor: root.card(0.88)
+	property color notchColor: root.card(0.88)
     	property color notchHoverColor: root.card(0.90)
     	property int notchRadius: 12
 		property int notchHeight: bar.vertical ? 28 : bar.thickness - 2 * bar.floatGap
-		readonly property int floatGap: root.barFloating && !bar.vertical ? 4 : 0
-		readonly property int floatSide: root.barFloating && !bar.vertical ? 4 : 0
+		readonly property int floatGap: root.barFloating ? 4 : 0
+		readonly property int floatSide: root.barFloating ? 4 : 0
 		property string mediaPlayer: "%any"
+		// side-bar panels/popups use the notch centre along the bar
+		function anchorOf(item) {
+			return bar.vertical
+				? item.mapToItem(null, 0, item.height / 2).y
+				: item.mapToItem(null, item.width / 2, 0).x
+		}
 		// tell the music panel where the music component sits, so it opens right under it
 		Binding {
 			target: root
@@ -160,6 +166,7 @@ Item {
     	property bool sysMeterOpen: false
     	property string mediaArt: ""
     	property real musicAnchorX: 0
+    	property real musicAnchorY: 0
     	property bool mediaNotchHover: false
     	property bool musicCardHover: false
     	property bool musicCardOpen: false
@@ -178,48 +185,6 @@ Item {
     	property string batteryClass: ""
     	property string batteryTime: ""
     	property var cavaValues: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
-	// ── workspace app icons: which apps are open on each workspace (most recently used first) ──
-	property var wsApps: ({})
-	function wsList(id, n) { return (bar.wsApps[String(id)] || []).slice(0, n) }
-	function wsHasApps(id) { return (bar.wsApps[String(id)] || []).length > 0 }
-	function wsIconsW(id, n, sz) { var k = Math.min(n, (bar.wsApps[String(id)] || []).length); return k * sz + Math.max(0, k - 1) * 3 }
-	function appIcon(cls) {
-		var n = String(cls).toLowerCase()
-		try { var e = DesktopEntries.heuristicLookup(cls); if (e && e.icon) n = e.icon } catch (err) {}
-		return Quickshell.iconPath(n, "application-x-executable")
-	}
-	Process {
-		id: wsAppsProc
-		command: ["hyprctl", "clients", "-j"]
-		stdout: StdioCollector {
-			onStreamFinished: {
-				try {
-					var c = JSON.parse(this.text), m = {}
-					c.sort(function(a, b) { return a.focusHistoryID - b.focusHistoryID })
-					for (var i = 0; i < c.length; i++) {
-						var w = c[i]
-						if (!w.workspace || w.workspace.id <= 0 || !w["class"]) continue
-						var k = String(w.workspace.id)
-						if (!m[k]) m[k] = []
-						if (m[k].indexOf(w["class"]) < 0) m[k].push(w["class"])
-					}
-					bar.wsApps = m
-				} catch (e) {}
-			}
-		}
-	}
-	Timer { id: wsAppsKick; interval: 150; onTriggered: if (!wsAppsProc.running) wsAppsProc.running = true }
-	Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: wsAppsKick.restart() }
-	Connections {
-		target: Hyprland
-		function onRawEvent(ev) { var n = ev.name; if (n.indexOf("window") >= 0 || n.indexOf("workspace") >= 0) wsAppsKick.restart() }
-	}
-
-	// workspace icons: 1 zen, 2 obsidian, 3 spotify, 4 kitty, 5 brave (others stay numbers)
-	readonly property var wsIcons: {"1": "󰈹", "2": "󰇈", "3": "󰓇", "4": "󰄛", "5": "󰒘"}
-	readonly property var wsNames: {"1": "Zen", "2": "Obsidian", "3": "Spotify", "4": "Kitty", "5": "Brave"}
-	function wsIcon(id) { return bar.wsIcons[String(id)] || String(id) }
-	function wsName(id) { return bar.wsNames[String(id)] || ("Workspace " + id) }
 
     	property real chargingPulse: 1.0
     	property real chargingFillAnim: 0.0
@@ -547,7 +512,10 @@ Item {
     readonly property real vertLen: vertLoader.item ? vertLoader.item.implicitHeight + 8 : 30
     property bool sep: true                     // divider before this notch (not on the first one)
     property bool pill: false                   // Floating style: this notch gets its own box (music)
-    onHoveredChanged: if (hovered && !bar.vertical) root.notchHoverX = notchRoot.mapToItem(null, notchRoot.width / 2, 0).x   // popalign4
+    onHoveredChanged: if (hovered) {
+        if (bar.vertical) root.notchHoverY = bar.anchorOf(notchRoot)
+        else root.notchHoverX = bar.anchorOf(notchRoot)
+    }   // popalign4
     Rectangle {
         // Islands style: each component in its own rounded box
         visible: (bar.style === "islands" || (bar.style === "floating" && notchRoot.pill)) && notchRoot.width > 0
@@ -713,35 +681,19 @@ Item {
 					readonly property bool focusedWs: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id === modelData.id : false
 					readonly property bool urgentWs: ws ? ws.urgent === true : false
 					readonly property bool activeWs: ws ? ws.active === true : false
-					readonly property bool emptyWs: !bar.wsHasApps(modelData.id) && !focusedWs
+					readonly property bool emptyWs: !modelData.ws && !focusedWs
 					height: i3Layout.height - 2
-					width: Math.max(height, (bar.wsHasApps(i3wsBtn.modelData.id) ? bar.wsIconsW(i3wsBtn.modelData.id, 3, 14) : i3wsLabel.implicitWidth) + 10)
+					width: Math.max(height, i3wsLabel.implicitWidth + 6)
 					color: urgentWs ? "#900000" : focusedWs ? "#285577" : activeWs ? "#5f676a" : "#222222"
 					border.width: 1
 					border.color: urgentWs ? "#2f343a" : focusedWs ? "#4c7899" : "#333333"
 					Text {
-						visible: !bar.wsHasApps(i3wsBtn.modelData.id)
 						id: i3wsLabel
 						anchors.centerIn: parent
-						text: bar.wsIcon(i3wsBtn.modelData.id)
+						text: String(i3wsBtn.modelData.id)
 						color: i3wsBtn.focusedWs || i3wsBtn.urgentWs || i3wsBtn.activeWs ? "#ffffff" : i3wsBtn.emptyWs ? "#555555" : "#888888"
 						font.family: "JetBrainsMono Nerd Font"
 						font.pixelSize: i3Layout.fs
-					}
-					Row { // app icons
-						anchors.centerIn: parent
-						spacing: 3
-						visible: bar.wsHasApps(i3wsBtn.modelData.id)
-						Repeater {
-							model: bar.wsList(i3wsBtn.modelData.id, 3)
-							Image {
-								required property var modelData
-								source: bar.appIcon(modelData)
-								width: 14; height: 14; sourceSize.width: 28; sourceSize.height: 28
-								smooth: true; opacity: i3wsBtn.focusedWs || i3wsBtn.activeWs ? 1 : 0.6
-								anchors.verticalCenter: parent.verticalCenter
-							}
-						}
 					}
 					MouseArea {
 						anchors.fill: parent
@@ -954,7 +906,7 @@ Item {
 			cursorShape: Qt.PointingHandCursor
 			acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
 			onClicked: function(mouse) {
-				root.i3PopCenter = blk.mapToItem(null, blk.width / 2, 0).x   // i3align
+				root.i3PopCenter = bar.anchorOf(blk)   // i3align
 				if (mouse.button === Qt.RightButton) blk.rightClick()
 				else if (mouse.button === Qt.MiddleButton) blk.middleClick()
 				else blk.leftClick()
@@ -985,10 +937,13 @@ Item {
 		PopupWindow {
 			id: sysMeter
 			anchor.window: bar
-			anchor.rect: Qt.rect(Math.round(root.i3PopCenter - 150), bar.barPosition === "top" ? bar.height + 8 : -(implicitHeight + 8), 1, 1)
+			anchor.rect: bar.vertical
+				? Qt.rect(bar.barPosition === "left" ? bar.width + 8 : -(implicitWidth + 8),
+					Math.max(8, Math.min(bar.height - implicitHeight - 8, Math.round(root.i3PopCenter - implicitHeight / 2))), 1, 1)
+				: Qt.rect(Math.round(root.i3PopCenter - 150), bar.barPosition === "top" ? bar.height + 8 : -(implicitHeight + 8), 1, 1)
 			implicitWidth: 300
 			implicitHeight: 290
-			visible: bar.sysMeterOpen && !bar.vertical
+			visible: bar.sysMeterOpen
 			color: "transparent"
 			HoverHandler { id: smHH }
 			Connections { target: smHH; function onHoveredChanged() { if (!smHH.hovered && bar.sysMeterOpen) smClose.restart() } }
@@ -1064,8 +1019,9 @@ Item {
 		// ── extras popup: right-click the clipboard icon (non-i3 styles get what the i3 blocks show) ──
 		property bool extrasOpen: false
 		property real extrasX: 0
+		property real extrasY: 0
 		function extrasAction(k) {
-			if (k === "cpu") { root.i3PopCenter = bar.extrasX; bar.extrasOpen = false; bar.sysMeterOpen = true }
+			if (k === "cpu") { root.i3PopCenter = bar.vertical ? bar.extrasY : bar.extrasX; bar.extrasOpen = false; bar.sysMeterOpen = true }
 			else if (k === "mem") { bar.extrasOpen = false; root.toggleMemPanel() }
 			else if (k === "disk") { bar.extrasOpen = false; root.toggleDiskPanel() }
 		}
@@ -1076,10 +1032,13 @@ Item {
 		PopupWindow {
 			id: extrasPop
 			anchor.window: bar
-			anchor.rect: Qt.rect(Math.round(bar.extrasX - 130), bar.barPosition === "top" ? bar.height + 8 : -(implicitHeight + 8), 1, 1)
+			anchor.rect: bar.vertical
+				? Qt.rect(bar.barPosition === "left" ? bar.width + 8 : -(implicitWidth + 8),
+					Math.max(8, Math.min(bar.height - implicitHeight - 8, Math.round(bar.extrasY - implicitHeight / 2))), 1, 1)
+				: Qt.rect(Math.round(bar.extrasX - 130), bar.barPosition === "top" ? bar.height + 8 : -(implicitHeight + 8), 1, 1)
 			implicitWidth: 260
 			implicitHeight: exCol.implicitHeight + 24
-			visible: bar.extrasOpen && !bar.vertical
+			visible: bar.extrasOpen
 			color: "transparent"
 			HoverHandler { id: exHH }
 			Connections { target: exHH; function onHoveredChanged() { if (!exHH.hovered && bar.extrasOpen) exClose.restart(); else exClose.stop() } }
@@ -1128,7 +1087,10 @@ Item {
 			target: mediaMA
 			function onContainsMouseChanged() {
 				bar.mediaNotchHover = mediaMA.containsMouse
-				if (mediaMA.containsMouse) bar.musicAnchorX = mediaNotch.mapToItem(null, mediaNotch.width / 2, 0).x
+				if (mediaMA.containsMouse) {
+					bar.musicAnchorX = mediaNotch.mapToItem(null, mediaNotch.width / 2, 0).x
+					bar.musicAnchorY = mediaNotch.mapToItem(null, 0, mediaNotch.height / 2).y
+				}
 				if ((bar.mediaNotchHover || bar.musicCardHover) && bar.mediaText !== "") { musicCardCloseTimer.stop(); bar.musicCardOpen = true }
 				else musicCardCloseTimer.restart()
 			}
@@ -1137,10 +1099,13 @@ Item {
 		PopupWindow {
 			id: musicCard
 			anchor.window: bar
-			anchor.rect: Qt.rect(Math.round(bar.musicAnchorX - 180), bar.barPosition === "top" ? bar.height + 8 : -136, 1, 1)
+			anchor.rect: bar.vertical
+				? Qt.rect(bar.barPosition === "left" ? bar.width + 8 : -(implicitWidth + 8),
+					Math.max(8, Math.min(bar.height - implicitHeight - 8, Math.round(bar.musicAnchorY - implicitHeight / 2))), 1, 1)
+				: Qt.rect(Math.round(bar.musicAnchorX - 180), bar.barPosition === "top" ? bar.height + 8 : -136, 1, 1)
 			implicitWidth: 360
 			implicitHeight: 128
-			visible: bar.musicCardOpen && bar.mediaText !== "" && !bar.vertical && !root.musicVisible
+			visible: bar.musicCardOpen && bar.mediaText !== "" && !root.musicVisible
 			color: "transparent"
 			function fmt(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) }
 			HoverHandler {
@@ -1295,8 +1260,7 @@ Item {
 			id: leftSection
 			x: bar.vertical ? (parent.width - width) / 2 : (bar.style === "floating" ? 14 : 8)
 			y: bar.vertical ? 8 : (parent.height - height) / 2
-			rows: bar.vertical ? -1 : 1
-			columns: bar.vertical ? 1 : -1
+			columns: bar.vertical ? 1 : 999
 			flow: bar.vertical ? Grid.TopToBottom : Grid.LeftToRight
 			horizontalItemAlignment: Grid.AlignHCenter
 			verticalItemAlignment: Grid.AlignVCenter
@@ -1424,36 +1388,20 @@ Notch {
                         return false
                     }
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 26
+                    width: 20
                     height: isActive ? 30 : 20
                     radius: 10
                     color: isActive ? root.walColor13 : (vwsMa.containsMouse ? Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, 0.3) : "transparent")
                     Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                     Behavior on color { ColorAnimation { duration: 200 } }
                     Text {
-                    	visible: !bar.wsHasApps(vws.wsId)
                         anchors.centerIn: parent
-                        text: bar.wsIcon(vws.wsId)
+                        text: String(vws.wsId)
                         color: vws.isActive ? root.walBackground : vws.hasWindows ? root.walForeground
                             : Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, 0.35)
-                        font.pixelSize: vws.wsId <= 5 ? 13 : 10
+                        font.pixelSize: 12
                         font.bold: true
                         font.family: "JetBrainsMono Nerd Font"
-                    }
-                    Row { // app icons
-                    	anchors.centerIn: parent
-                    	spacing: 3
-                    	visible: bar.wsHasApps(vws.wsId)
-                    	Repeater {
-                    		model: bar.wsList(vws.wsId, 1)
-                    		Image {
-                    			required property var modelData
-                    			source: bar.appIcon(modelData)
-                    			width: 14; height: 14; sourceSize.width: 28; sourceSize.height: 28
-                    			smooth: true; opacity: vws.isActive ? 1 : 0.6
-                    			anchors.verticalCenter: parent.verticalCenter
-                    		}
-                    	}
                     }
                     MouseArea {
                         id: vwsMa
@@ -1506,7 +1454,7 @@ Notch {
             Row {
                 id: wsRow
                 anchors.centerIn: parent
-                spacing: 4
+                spacing: 2
 
                 Repeater {
                     id: wsRepeater
@@ -1527,7 +1475,7 @@ Notch {
                             return found
                         }
 
-                        width: Math.max((bar.wsHasApps(wsDelegate.wsId) ? bar.wsIconsW(wsDelegate.wsId, 3, 13) : wsText.implicitWidth) + 14, 26)
+                        width: Math.max(wsText.implicitWidth + 8, 18)
                         height: 18
                         z: 1
 
@@ -1554,36 +1502,20 @@ Notch {
                         }
 
                         Text {
-                        	visible: !bar.wsHasApps(wsDelegate.wsId)
                             id: wsText
                             anchors.centerIn: parent
-                            text: bar.wsIcon(wsDelegate.wsId)
+                            text: String(wsDelegate.wsId)
                             color: wsDelegate.isActive
                                 ? root.walBackground
                                 : wsDelegate.hasWindows
                                     ? root.walForeground
                                     : Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, 0.35)
-                            font.pixelSize: wsDelegate.wsId <= 5 ? 13 : 10
+                            font.pixelSize: 12
                             font.bold: true
                             font.family: "JetBrainsMono Nerd Font"
                             Behavior on color {
                                 ColorAnimation { duration: 200; easing.type: Easing.OutCubic }
                             }
-                        }
-                        Row { // app icons
-                        	anchors.centerIn: parent
-                        	spacing: 3
-                        	visible: bar.wsHasApps(wsDelegate.wsId)
-                        	Repeater {
-                        		model: bar.wsList(wsDelegate.wsId, 3)
-                        		Image {
-                        			required property var modelData
-                        			source: bar.appIcon(modelData)
-                        			width: 13; height: 13; sourceSize.width: 26; sourceSize.height: 26
-                        			smooth: true; opacity: wsDelegate.isActive ? 1 : 0.6
-                        			anchors.verticalCenter: parent.verticalCenter
-                        		}
-                        	}
                         }
 
 						MouseArea {
@@ -1600,19 +1532,7 @@ Notch {
 						  ])
 						 }
 							onWheel: function(wheel) {
-							  var current = Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id : 1
-							  var maxWs = 1
-							  var vals = Hyprland.workspaces.values
-							  for (var i = 0; i < vals.length; i++) {
-							      if (vals[i].id > maxWs) maxWs = vals[i].id
-							  }
-							  if (wheel.angleDelta.y > 0) {
-							      if (current > 1)
-							          Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = 'e-1' })"])
-							  } else {
-							      if (current < maxWs)
-							          Quickshell.execDetached(["hyprctl", "dispatch", "hl.dsp.focus({ workspace = 'e+1' })"])
-							  }
+							  root.wsScroll(wheel.angleDelta.y > 0 ? -1 : 1)
 							}
 						}
                     }
@@ -2013,8 +1933,7 @@ Notch {
 			id: rightSection
 			x: bar.vertical ? (parent.width - width) / 2 : parent.width - width - (bar.style === "floating" ? 14 : 8)
 			y: bar.vertical ? parent.height - height - 8 : (parent.height - height) / 2
-			rows: bar.vertical ? -1 : 1
-			columns: bar.vertical ? 1 : -1
+			columns: bar.vertical ? 1 : 999
 			flow: bar.vertical ? Grid.TopToBottom : Grid.LeftToRight
 			horizontalItemAlignment: Grid.AlignHCenter
 			verticalItemAlignment: Grid.AlignVCenter
@@ -2352,7 +2271,7 @@ Notch {
 					anchors.fill: parent
 					hoverEnabled: true
 					cursorShape: Qt.PointingHandCursor
-					onClicked: { root.i3PopCenter = netStatNotch.mapToItem(null, netStatNotch.width / 2, 0).x; root.toggleNetPanel() }
+					onClicked: { root.i3PopCenter = bar.anchorOf(netStatNotch); root.toggleNetPanel() }
 				}
 			}
 			Notch {   // CPU % — colour = temperature
@@ -2385,7 +2304,7 @@ Notch {
 					anchors.fill: parent
 					hoverEnabled: true
 					cursorShape: Qt.PointingHandCursor
-					onClicked: { root.i3PopCenter = cpuStatNotch.mapToItem(null, cpuStatNotch.width / 2, 0).x; bar.sysMeterOpen = !bar.sysMeterOpen }
+					onClicked: { root.i3PopCenter = bar.anchorOf(cpuStatNotch); bar.sysMeterOpen = !bar.sysMeterOpen }
 				}
 			}
 			Notch {   // memory used
@@ -2419,7 +2338,7 @@ Notch {
 					cursorShape: Qt.PointingHandCursor
 					acceptedButtons: Qt.LeftButton | Qt.RightButton
 					onClicked: function(mouse) {
-						root.i3PopCenter = memStatNotch.mapToItem(null, memStatNotch.width / 2, 0).x
+						root.i3PopCenter = bar.anchorOf(memStatNotch)
 						if (mouse.button === Qt.RightButton) root.toggleDiskPanel(); else root.toggleMemPanel()
 					}
 				}
@@ -2472,8 +2391,11 @@ Notch {
 				QsMenuAnchor {
 					id: trayMenu
 					anchor.window: bar
-					anchor.rect: bar.vertical ? Qt.rect(bar.barPosition === "left" ? bar.width : 0, trayMenu.menuX, 1, 1) : Qt.rect(trayMenu.menuX, bar.barPosition === "top" ? bar.height : 0, 1, 1)
+					anchor.rect: bar.vertical
+						? Qt.rect(bar.barPosition === "left" ? bar.width : 0, trayMenu.menuY, 1, 1)
+						: Qt.rect(trayMenu.menuX, bar.barPosition === "top" ? bar.height : 0, 1, 1)
 					property real menuX: 0
+					property real menuY: 0
 					onClosed: {
 						traySnapshotTimer.restart()
 						trayCleanupProc.running = true
@@ -2559,6 +2481,7 @@ Notch {
 											var mapped = trayItemMa.mapToItem(null, 0, 0)
 											trayMenu.menu = trayDelegate.modelData.menu
 											trayMenu.menuX = mapped.x + trayItemMa.width / 2
+											trayMenu.menuY = mapped.y + trayItemMa.height / 2
 											trayMenu.open()
 										}
 									}
@@ -2807,7 +2730,7 @@ Notch {
 					acceptedButtons: Qt.LeftButton | Qt.RightButton
 					onClicked: function(mouse) {
 						if (root.recording && mouse.button === Qt.LeftButton) root.stopRecording()
-						else { var cx = recNotch.mapToItem(null, recNotch.width / 2, 0).x; root.notchHoverX = cx; root.i3PopCenter = cx; root.toggleRecordMenu() }
+						else { var cx = bar.anchorOf(recNotch); root.notchHoverX = cx; root.notchHoverY = cx; root.i3PopCenter = cx; root.toggleRecordMenu() }
 					}
 				}
 			}
@@ -2857,6 +2780,7 @@ Notch {
 						if (mouse.button === Qt.RightButton) {   // right-click: system extras (same things the i3 style shows)
 							bar.sysMeterOpen = false
 							bar.extrasX = clipMA.mapToItem(null, clipMA.width / 2, 0).x
+							bar.extrasY = clipMA.mapToItem(null, 0, clipMA.height / 2).y
 							bar.extrasOpen = !bar.extrasOpen
 						} else root.toggleClipboard()
 					}

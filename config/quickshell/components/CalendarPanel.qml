@@ -10,16 +10,18 @@ PanelWindow {
     	visible: true
     	exclusionMode: ExclusionMode.Ignore
     	anchors {
-    		bottom: root.barPosition !== "top"
-    		left: root.barStyle !== "i3"
-    		right: root.barStyle === "i3"
-    		top: root.barPosition === "top"
+    		top: root.barVertical ? true : root.barPosition === "top"
+    		bottom: root.barVertical ? false : root.barPosition !== "top"
+    		left: root.barVertical ? root.barPosition === "left" : root.barStyle !== "i3"
+    		right: root.barVertical ? root.barPosition === "right" : root.barStyle === "i3"
     	}
     	margins {
-    		bottom: root.calendarVisible ? root.barGapV : -(implicitHeight + 20)
-    		left: (root.calendarVisible ? 6 : -(implicitWidth + 20)) + root.barInsetLeft
-    		right: (root.calendarVisible ? root.popRightAt(popC, implicitWidth, screen) : -(implicitWidth + 20)) + root.barInsetRight
-    		top: root.calendarVisible ? root.barGapV : -(implicitHeight + 20)
+    		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.calendarVisible ? root.barGapV : -(implicitHeight + 20))
+    		bottom: root.barVertical ? 0 : (root.calendarVisible ? root.barGapV : -(implicitHeight + 20))
+    		left: root.barVertical && root.barPosition === "left" ? (root.calendarVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth))
+    			: ((root.calendarVisible ? 6 : -(implicitWidth + 20)) + root.barInsetLeft)
+    		right: root.barVertical && root.barPosition === "right" ? (root.calendarVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth))
+    			: ((root.calendarVisible ? root.popRightAt(popC, implicitWidth, screen) : -(implicitWidth + 20)) + root.barInsetRight)
     	}
     	// remember where it was opened from (i3 style), so it doesn't follow later clicks
     	property real popC: -1

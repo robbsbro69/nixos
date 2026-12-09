@@ -7,14 +7,16 @@ PanelWindow {
 	id: popup
 	screen: Quickshell.screens.length > 0 ? (root.focusedScreen ?? Quickshell.screens[0]) : undefined
 	anchors {
-		bottom: root.barPosition !== "top"
-		right: true
-		top: root.barPosition === "top"
+		top: root.barVertical ? true : root.barPosition === "top"
+		bottom: root.barVertical ? false : root.barPosition !== "top"
+		left: root.barVertical ? root.barPosition === "left" : false
+		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		bottom: (root.barGapV + 6)
-		right: (12) + root.barInsetRight
-		top: (root.barGapV + 6)
+		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.barGapV + 6)
+		bottom: root.barVertical ? 0 : (root.barGapV + 6)
+		left: root.barVertical && root.barPosition === "left" ? root.sideOpenX() : 0
+		right: root.barVertical && root.barPosition === "right" ? root.sideOpenX() : (12) + root.barInsetRight
 	}
 	implicitWidth: 300
     	implicitHeight: toastCol.height + 16

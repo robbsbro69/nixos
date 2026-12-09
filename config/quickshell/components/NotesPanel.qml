@@ -26,7 +26,8 @@ PanelWindow {
 	property bool placed: false
 	property bool posLoaded: false
 	function defaultPos() {
-		noteCard.x = width - cardW - 6 - root.barInsetRight
+		noteCard.x = root.barPosition === "left" ? root.barInsetLeft + 6
+			: width - cardW - 6 - root.barInsetRight
 		noteCard.y = root.barPosition === "top" ? root.barInsetTop + root.barGapV : height - cardH - root.barInsetBottom - root.barGapV
 	}
 	function clampPos() {
