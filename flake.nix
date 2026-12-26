@@ -125,18 +125,5 @@
         }
       ];
     };
-
-    # Throwaway VM that boots the same patched kernel as the host, for
-    # iterating on kernel patches without rebooting the laptop.
-    #   nix run .#kernel-vm
-    nixosConfigurations.kernel-vm = nixpkgs.lib.nixosSystem {
-      inherit system;
-      modules = [./modules/vm/kernel-test.nix];
-    };
-
-    apps.x86_64-linux.kernel-vm = {
-      type = "app";
-      program = "${self.nixosConfigurations.kernel-vm.config.system.build.vm}/bin/run-kernel-test-vm";
-    };
   };
 }
