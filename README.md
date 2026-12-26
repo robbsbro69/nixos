@@ -1,10 +1,10 @@
 # nixos-dotfiles
 
-A NixOS desktop built around **Hyprland** (configured in Lua) and a hand-written **Quickshell** shell. The system and user environment are declared with flakes and Home Manager. Every app config under `config/` is live-symlinked into `~/.config`, so editing it in the repo applies immediately — no rebuild.
+A NixOS desktop built around **Hyprland** (configured in Lua) and a hand-written **Quickshell** shell. The system and user environment are declared with flakes and Home Manager. Most app configs under `config/` are live-symlinked into `~/.config`, so editing them in the repo applies immediately — no rebuild.
 
 <div align="center">
 
-![NixOS](https://img.shields.io/badge/NixOS-26.05-5277C3?style=flat&logo=nixos&logoColor=white)
+![NixOS](https://img.shields.io/badge/NixOS-26.11-5277C3?style=flat&logo=nixos&logoColor=white)
 ![Hyprland](https://img.shields.io/badge/Hyprland-v0.57.2%20·%20Lua-58E1FF?style=flat)
 ![Quickshell](https://img.shields.io/badge/Quickshell-git-F5C2E7?style=flat)
 ![Theme](https://img.shields.io/badge/Catppuccin-Mocha%20Pink-F5C2E7?style=flat)
@@ -41,21 +41,21 @@ https://github.com/user-attachments/assets/370773de-65d8-40f3-ad4d-80987ba59b45
 
 | Area          | Choice                                                                  |
 | ------------- | ----------------------------------------------------------------------- |
-| OS            | NixOS `nixos-26.05`, with `nixos-unstable` available as `pkgs-unstable` |
+| OS            | NixOS `nixos-26.11`, with `nixos-unstable` available as `pkgs-unstable` |
 | Compositor    | Hyprland `v0.57.2` (pinned flake tag), Lua config                       |
 | Shell / bar   | Quickshell (upstream git flake), custom QML                             |
-| Login / boot  | SDDM + Plymouth (Catppuccin), systemd-boot, latest kernel               |
+| Login / boot  | SDDM + Plymouth (Catppuccin), systemd-boot, Linux 6.18.66 (pinned)      |
 | GPU           | AMD iGPU + NVIDIA (open driver, PRIME offload)                          |
 | Terminal      | Kitty + Starship                                                        |
 | Editors       | Neovim (minimal, built-in `vim.pack`), Zed, PlatformIO                 |
 | Files         | Thunar + Yazi                                                           |
 | Browsers      | Zen (default, flake) + Brave                                            |
 | Music / video | MPD + rmpc, Spotify (Spicetify), mpv (MPRIS)                     |
-| Media server  | Jellyfin, Transmission                                  |
+| Media server  | Jellyfin (Transmission GTK client)                              |
 | Notifications | own Python D-Bus daemon → Quickshell                                    |
 | Audio         | PipeWire + WirePlumber                                                  |
 | DNS           | systemd-resolved, per-link DHCP DNS, AdGuard via the Pi                 |
-| Remote        | Tailscale, NFS                                                          |
+| Remote        | Tailscale, NFS (via private modules)                                    |
 | AI            | opencode (unstable)                                                     |
 | Font          | JetBrainsMono Nerd Font                                                 |
 
@@ -63,14 +63,20 @@ https://github.com/user-attachments/assets/370773de-65d8-40f3-ad4d-80987ba59b45
 
 | Input              | Source                                              |
 | ------------------ | --------------------------------------------------- |
-| `nixpkgs`          | `github:NixOS/nixpkgs/nixos-26.05`                  |
+| `nixpkgs`          | `github:NixOS/nixpkgs/nixos-26.11`                  |
 | `nixpkgs-unstable` | `github:NixOS/nixpkgs/nixos-unstable`               |
-| `home-manager`     | `github:nix-community/home-manager/release-26.05`   |
+| `home-manager`     | `github:nix-community/home-manager/release-26.11`   |
 | `hyprland`         | `github:hyprwm/Hyprland/v0.57.2`                    |
 | `hyprland-plugins` | `github:hyprwm/hyprland-plugins` (follows `hyprland`) |
+| `hyprscreenshot`   | `github:hyprwm/hyprscreenshot`                      |
+| `hyprgraphics`     | `github:hyprwm/hyprgraphics/v0.9.0`                 |
+| `hyprtoolkit`      | `github:hyprwm/hyprtoolkit`                         |
+| `hyprpaper`        | `github:hyprwm/hyprpaper`                           |
 | `zen-browser`      | `github:0xc000022070/zen-browser-flake`             |
 | `quickshell`       | `git+https://git.outfoxxed.me/outfoxxed/quickshell` |
 | `spicetify-nix`    | `github:Gerg-L/spicetify-nix`                       |
+| `nix-index-database` | `github:nix-community/nix-index-database`         |
+| `reel`             | `git+file:///home/alpha/projects/reel` (local)      |
 
 ---
 
@@ -89,13 +95,13 @@ nixos-dotfiles/
 │   │   ├── hardware/            nvidia PRIME, bluetooth, /mnt/ssd, i2c
 │   │   ├── display/             hyprland, portals, xserver, appimage, nix-ld, VirtualBox, Podman
 │   │   ├── networking/          NetworkManager, firewall, resolved + DoT
-│   │   ├── services/            pipewire, sddm, jellyfin, mpd, transmission, nfs, tailscale, udev
+│   │   ├── services/            audio, display-manager, jellyfin, media, misc, tailscale, udev, vnstat
 │   │   └── fonts.nix  nix.nix  packages.nix  security.nix  users.nix
 │   └── home/
 │       ├── browsers/            zen, brave, mime defaults
 │       ├── desktop/             hyprland pkgs, GTK, Qt, cursor
 │       ├── dev/                 git, ssh, editors, languages, tools, ai
-│       ├── media/               spicetify, mpv, mpd client tools, apps, mime
+│       ├── media/               spicetify, mpv, mpd client tools, apps, mime, headphone battery
 │       ├── office/              libreoffice, obsidian, xournal++
 │       ├── shell/               bash aliases, starship
 │       ├── packages.nix
@@ -109,7 +115,7 @@ nixos-dotfiles/
     │   ├── state/               saved UI settings (bar, theme, eq, pomodoro …)
     │   └── components/          Bar, panels, overlays (one file each)
     ├── scripts/                 record, theme, nightlight, eq, power, screentime-poll …
-    ├── cava/  nvim/  kitty/  mpv/  rmpc/  yazi/  starship/  fastfetch/  vesktop/  wal/
+    ├── cava/  nvim/  nvim-fancy/  kitty/  mpv/  rmpc/  yazi/  starship/  fastfetch/  vesktop/  wal/  zed/  opencode/
     └── zen/chrome/              userChrome / userContent
 ```
 
@@ -136,7 +142,7 @@ Top, bottom, left or right, picked from the bar menu (`󰏘` button or `Super+Ct
 | Music            | Play / pause               | Music panel         | Middle: next · scroll: next / prev |
 | NixOS logo       | App launcher               | Wallpaper picker    | centered with the clock            |
 | Clock / date     | Calendar                   | Clock panel         |                                    |
-| Battery          | Screen time                |                     | animated while charging            |
+| Battery          | Screen time                | Headphone battery panel | animated while charging       |
 | Volume           | Sound / EQ panel           | Mute                | Scroll ±5 %                        |
 | Network          | Wi-Fi panel                | Bluetooth panel     | Middle: network usage panel        |
 | Tray             | Activate                   | Menu                |                                    |
@@ -175,6 +181,7 @@ Most panels slide in from their edge, take keyboard focus, and close with `Esc`.
 - **Clipboard** — cliphist history with image thumbnails, emoji and kaomoji search.
 - **Notification center** — 50-item history and Do Not Disturb.
 - **Wi-Fi / Bluetooth** — connect with password; pair / connect / re-pair / forget. The Bluetooth panel refreshes live while open, shows the device type, battery and the actual connect failure ("Refused — switch device to BT", …) instead of a silent "Paired".
+- **Headphone battery** — endurance and battery condition for paired Bluetooth devices, from a 2-min systemd sampler. Shows %/h drain, projected runtime, charge cycles and health trend per device; opens by right-clicking the bar battery notch (or `qs ipc call headphone toggle`).
 - **Network usage** — live ↓ / ↑ totals, a 2-minute graph and the top apps / sites for **now** or **today** (`Tab` / `T` switches). Middle-click the network block in the bar, or the `NET` block in the i3 style, opens it (`Super+I`, or `qs ipc call net toggle`). It reads `/run/netmon/live.json` from a separate `netmon` root service (bandwhich + `resolvectl monitor`) that is **not** part of this repo; without that service the panel shows "netmon isn't running".
 - **Calendar** — AD and Bikram Sambat (BS 2000–2090, full BS ↔ AD conversion).
 - **Clock** — analog clock, timer, stopwatch with laps, alarms.
@@ -286,7 +293,8 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 | What          | Where                     | Notes                                                       |
 | ------------- | ------------------------- | ----------------------------------------------------------- |
 | Jellyfin      | `services/jellyfin.nix`   | runs as `alpha`, waits for `/mnt/ssd`, library scan every 15 min (`/etc/jellyfin-api-key`) |
-| Transmission  | `services/transmission.nix` | web UI on `:9091` |
+| Headphone battery | `media/headphone-battery.nix` | user timer every 2 min → `~/.local/state/headphone-battery/` |
+| vnstat        | `services/vnstat.nix`     | per-interface network traffic history                       |
 | MPD           | `services/media.nix`      | PipeWire output + `/tmp/mpd.fifo` for visualizers            |
 | Tailscale     | `services/tailscale.nix`  | MagicDNS (`100.100.100.100`)                                 |
 | VirtualBox / Podman / nix-ld | `display/hyprland.nix` | extension pack, `dockerCompat`, CUDA libs for foreign binaries |
@@ -338,11 +346,11 @@ The older plugin-heavy lazy.nvim setup is still kept in `config/nvim-fancy/`, bu
 qs ipc call launcher     toggle | apps | wallpapers
 qs ipc call launcher     query "<text>"   # open with a prefilled command, e.g. "/calc "
 qs ipc call wallpaper | dashboard | music | notifcenter | clipboard toggle
-qs ipc call calendar | wifi | bluetooth | notes | overview | eq | screentime | net | disk | mem toggle
+qs ipc call calendar | wifi | bluetooth | headphone | notes | overview | eq | screentime | net | disk | mem toggle
 qs ipc call wallpaper    grid            # alias for opening the wallpaper picker
 qs ipc call record       menu | full | region | stop
 qs ipc call pomodoro     toggle | startPause | reset | skip
-qs ipc call pomozen      on | off | toggle
+qs ipc call pomozen      on | off | toggle | dnd | bar
 qs ipc call bar          toggle | autohide | cycle | menu | nextstyle | floating
 qs ipc call bar          style <default|i3|enjoy> | position <top|bottom> | mode <shown|auto|hidden> | transparency <opaque|transparent>
 qs ipc call theme        toggle | next | set <mocha|rosepine|nord|dracula|gruvbox|tokyonight|mono>
