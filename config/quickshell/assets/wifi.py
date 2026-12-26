@@ -15,7 +15,7 @@
 
 Everything is passed to nmcli as separate arguments — names and passwords never go through a shell.
 """
-import json, os, re, shutil, subprocess, sys
+import json, os, re, shutil, subprocess, sys, time
 
 RUN = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 
@@ -129,6 +129,23 @@ def status(rescan=False):
          "networks": networks[:25], "saved": [s for s in sv if s["ssid"] not in in_range]})
 
 
+def wait_connected(timeout=60):
+    """After nmcli is killed at its timeout, NetworkManager may still finish the
+    activation. Wait for the device to settle: True if it connected, False if it failed."""
+    deadline = time.time() + timeout
+    seen_connecting = False
+    while time.time() < deadline:
+        _, state = wifi_dev()
+        if state == "connected":
+            return True
+        if state in ("connecting", "configuring"):
+            seen_connecting = True
+        elif state in ("disconnected", "unavailable", "unmanaged") and seen_connecting:
+            return False
+        time.sleep(2)
+    return False
+
+
 def result(code, msg_ok, err):
     if code == 0:
         out({"ok": True, "msg": msg_ok})
@@ -136,6 +153,8 @@ def result(code, msg_ok, err):
     e = re.sub(r"^Error:\s*", "", err.splitlines()[-1] if err else "failed")
     if "Secrets were required" in err or "802-11-wireless-security.psk" in err or "property is invalid" in err.lower():
         e = "wrong password"
+    elif "association took too long" in err or "timed out" in err:
+        e = "couldn't reach the access point — move closer and retry"
     out({"ok": False, "msg": e[:160]})
 
 
@@ -146,7 +165,20 @@ def connect(ssid, pw="", hidden=False):
     if hidden:
         args += ["hidden", "yes"]
     code, _, err = nm(*args, timeout=45)
+    if code == 124:
+        if wait_connected():
+            out({"ok": True, "msg": f"connected to {ssid}"})
+        out({"ok": False, "msg": f"couldn't connect to {ssid} — access point isn't responding (move closer and retry)"})
     result(code, f"connected to {ssid}", err)
+
+
+def activate(uuid):
+    code, _, err = nm("connection", "up", "uuid", uuid, timeout=45)
+    if code == 124:
+        if wait_connected():
+            out({"ok": True, "msg": "connected"})
+        out({"ok": False, "msg": "couldn't connect — access point isn't responding (move closer and retry)"})
+    result(code, "connected", err)
 
 
 def details(uuid):
@@ -249,7 +281,7 @@ if __name__ == "__main__":
     elif cmd == "hidden" and len(a) >= 2:
         connect(a[1], a[2] if len(a) > 2 else "", hidden=True)
     elif cmd == "up" and len(a) >= 2:
-        c, _, e = nm("connection", "up", "uuid", a[1], timeout=45); result(c, "connected", e)
+        activate(a[1])
     elif cmd == "disconnect":
         d, _ = wifi_dev()
         c, _, e = nm("device", "disconnect", d) if d else (1, "", "no Wi-Fi device"); result(c, "disconnected", e)

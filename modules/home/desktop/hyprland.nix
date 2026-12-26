@@ -1,23 +1,15 @@
 {
   pkgs,
   pkgs-unstable,
-  hyprimate,
   hyprscreenshot,
   hyprpaper,
   quickshell,
   ...
 }: let
   system = pkgs.stdenv.hostPlatform.system;
-  # Upstream's build.sh calls python3 but doesn't list it in nativeBuildInputs.
-  hyprimatePkg = hyprimate.packages.${system}.default.overrideAttrs (old: {
-    nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.python3];
-  });
-  # Hyprland's own polkit agent (falls back to polkit-gnome if the binary moved)
+  # Hyprland's own polkit agent (the package installs it under libexec)
   polkit-agent = pkgs.writeShellScriptBin "polkit-agent" ''
-    for p in ${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent ${pkgs.hyprpolkitagent}/bin/hyprpolkitagent; do
-      [ -x "$p" ] && exec "$p"
-    done
-    exec ${pkgs.polkit_gnome}/libexec/polkit-gnome-authentication-agent-1
+    exec ${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent
   '';
   # video wallpaper: vidwall [toggle|on [file]|off] — random clip from ~/wallpapers/videos
   vidwall = pkgs.writeShellScriptBin "vidwall" ''
@@ -41,10 +33,6 @@ in {
     package = null;        # system programs.hyprland provides it
     portalPackage = null;  # system provides the matching 1.5.0 portal
   };
-  # Stable path for hl.plugin.load; the package is built against the pinned Hyprland.
-  home.file.".local/share/hypr/hyprimate.so".source =
-    "${hyprimatePkg}/lib/hyprimate.so";
-
   # Supervised so a crash or OOM collateral kills don't leave the bar missing.
   systemd.user.services.quickshell = {
     Unit = {
@@ -58,6 +46,8 @@ in {
       Environment = ["QS_DROP_EXPENSIVE_FONTS=1" "XDG_SESSION_TYPE=wayland"];
       Restart = "always";
       RestartSec = 2;
+      # restarts must only kill the shell, not apps launched from it (they inherit this cgroup)
+      KillMode = "process";
     };
   };
 
@@ -70,7 +60,6 @@ in {
     hyprscreenshot.packages.${system}.default
     hyprpaper.packages.${system}.default
     cliphist
-    polkit_gnome
     mpvpaper
     polkit-agent
     vidwall

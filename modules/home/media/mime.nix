@@ -1,13 +1,10 @@
-{pkgs, ...}: {
-  home.packages = with pkgs; [
-    foliate
-  ];
+{...}: {
   xdg.mimeApps = {
     enable = true;
     defaultApplications = let
       imv = ["imv.desktop"];
       evince = ["org.gnome.Evince.desktop"];
-      foliate = ["com.github.johnfactotum.Foliate.desktop"];
+      readest = ["readest.desktop"];
     in {
       "image/png" = imv;
       "image/jpeg" = imv;
@@ -19,11 +16,11 @@
       "image/svg+xml" = imv;
 
       "application/pdf" = evince;
-      "application/epub+zip" = foliate;
+      "application/epub+zip" = readest;
 
-      # optional: comics
-      "application/vnd.comicbook+zip" = evince;
-      "application/x-cbz" = evince;
+      # comics
+      "application/vnd.comicbook+zip" = readest;
+      "application/x-cbz" = readest;
     };
   };
 }

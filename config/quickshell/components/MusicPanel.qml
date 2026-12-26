@@ -18,7 +18,7 @@ PanelWindow {
 		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40))
+		top: root.barVertical ? root.popTopAt(root.musicAnchorY, implicitHeight, screen) : (root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40))
 		bottom: root.barVertical ? 0 : (root.musicVisible ? root.barGapV : -(musicPanel.implicitHeight + 40))
 		left: root.barVertical && root.barPosition === "left" ? (root.musicVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : ((0) + root.barInsetLeft)
 		right: root.barVertical && root.barPosition === "right" ? (root.musicVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : ((0) + root.barInsetRight)

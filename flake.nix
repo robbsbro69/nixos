@@ -2,10 +2,10 @@
   description = "NixOS Flake";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     zen-browser = {
@@ -29,21 +29,27 @@
       url = "github:hyprwm/hyprland-plugins";
       inputs.hyprland.follows = "hyprland";
     };
-    hyprimate = {
-      url = "github:JustinBacher/hyprimate";
-      inputs.hyprland.follows = "hyprland";
-    };
     hyprscreenshot = {
       url = "github:hyprwm/hyprscreenshot";
+    };
+    hyprgraphics = {
+      url = "github:hyprwm/hyprgraphics/v0.9.0";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
+    hyprtoolkit = {
+      url = "github:hyprwm/hyprtoolkit";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+      inputs.hyprgraphics.follows = "hyprgraphics";
+      inputs.hyprutils.follows = "hyprgraphics/hyprutils";
     };
     hyprpaper = {
       url = "github:hyprwm/hyprpaper";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
-      # hyprpaper itself needs no update for GIFs, but it must link against
-      # hyprgraphics/hyprtoolkit >= 0.8.0 (GIF decode + animated images).
-      # Reuse the 0.8.0 pair already pinned by hyprscreenshot.
-      inputs.hyprgraphics.follows = "hyprscreenshot/hyprgraphics";
-      inputs.hyprtoolkit.follows = "hyprscreenshot/hyprtoolkit";
+      # hyprpaper itself needs no update for animated wallpapers, but it must
+      # link against hyprgraphics/hyprtoolkit >= 0.9.0 (GIF + animated WebP).
+      # Kept separate from hyprscreenshot, which still needs the 0.8.0 pair.
+      inputs.hyprgraphics.follows = "hyprgraphics";
+      inputs.hyprtoolkit.follows = "hyprtoolkit";
     };
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
@@ -63,7 +69,6 @@
     hyprland,
     nix-index-database,
     hyprland-plugins,
-    hyprimate,
     hyprscreenshot,
     hyprpaper,
     ...
@@ -97,7 +102,6 @@
                 pkgs-unstable
                 hyprland
                 hyprland-plugins
-                hyprimate
                 hyprscreenshot
                 hyprpaper
                 ;
@@ -120,6 +124,19 @@
           };
         }
       ];
+    };
+
+    # Throwaway VM that boots the same patched kernel as the host, for
+    # iterating on kernel patches without rebooting the laptop.
+    #   nix run .#kernel-vm
+    nixosConfigurations.kernel-vm = nixpkgs.lib.nixosSystem {
+      inherit system;
+      modules = [./modules/vm/kernel-test.nix];
+    };
+
+    apps.x86_64-linux.kernel-vm = {
+      type = "app";
+      program = "${self.nixosConfigurations.kernel-vm.config.system.build.vm}/bin/run-kernel-test-vm";
     };
   };
 }

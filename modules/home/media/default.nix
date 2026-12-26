@@ -5,5 +5,6 @@
     ./mpd-client.nix
     ./apps.nix
     ./mime.nix
+    ./headphone-battery.nix
   ];
 }

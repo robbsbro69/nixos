@@ -19,8 +19,8 @@ hl.config({
 
 hl.config({
 	general = {
-		gaps_in = 1,
-		gaps_out = 2,
+		gaps_in = 0,
+		gaps_out = 0,
 		border_size = 1,
 		["col.active_border"] = "rgba(ffffffaa)",
 		["col.inactive_border"] = "rgba(ffffffaa)", -- was rgba(666666aa)
@@ -50,7 +50,7 @@ hl.config({
 
 hl.config({
 	decoration = {
-		rounding = 2,
+		rounding = 0,
 		rounding_power = 2,
 		active_opacity = 1.0,
 		inactive_opacity = 1.0, -- was 0.93
@@ -64,25 +64,7 @@ hl.config({
 			color = "rgba(000000aa)",
 		},
 		blur = {
-			enabled = true,
-			size = 2,
-			passes = 2,
-			new_optimizations = true,
-			xray = true,
-			special = true, -- blur the Super+` drop-down terminal backdrop
-			vibrancy = 0.10,
-			vibrancy_darkness = 0.2,
-			contrast = 1.0,
-			brightness = 0.85,
-			variant = "drops",
-			drops = {
-				speed = 4,
-			},
-			glass = {
-				refraction = 10.0, -- droplet displacement (max 20)
-				roughness = 0.8, -- droplet relief / lighting
-				size = 40.0, -- droplet pattern size
-			},
+			enabled = false,
 		},
 	},
 })
@@ -131,9 +113,7 @@ hl.config({
 hl.config({
 	decoration = {
 		wobble = {
-			enabled = true,
-			-- tunables if you want to tweak the jelly:
-			-- intensity, stiffness, damping, mass, mesh
+			enabled = false,
 		},
 	},
 })

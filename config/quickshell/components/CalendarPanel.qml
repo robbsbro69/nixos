@@ -12,8 +12,8 @@ PanelWindow {
     	anchors {
     		top: root.barVertical ? true : root.barPosition === "top"
     		bottom: root.barVertical ? false : root.barPosition !== "top"
-    		left: root.barVertical ? root.barPosition === "left" : root.barStyle !== "i3"
-    		right: root.barVertical ? root.barPosition === "right" : root.barStyle === "i3"
+    		left: root.barVertical ? root.barPosition === "left" : false
+    		right: root.barVertical ? root.barPosition === "right" : true
     	}
     	margins {
     		top: root.barVertical ? root.popTop(implicitHeight, screen) : (root.calendarVisible ? root.barGapV : -(implicitHeight + 20))
@@ -25,7 +25,7 @@ PanelWindow {
     	}
     	// remember where it was opened from (i3 style), so it doesn't follow later clicks
     	property real popC: -1
-    	Connections { target: root; function onCalendarVisibleChanged() { if (root.calendarVisible) popC = root.i3PopCenter } }
+    	Connections { target: root; function onCalendarVisibleChanged() { if (root.calendarVisible) popC = root.popAnchor() } }
     	implicitWidth: 312
     	implicitHeight: card.height + 16
     	color: "transparent"

@@ -27,7 +27,7 @@ PanelWindow {
 	}
 	// remember where it was opened from (i3 style), so it doesn't follow later clicks
 	property real popC: -1
-	Connections { target: root; function onPomoVisibleChanged() { if (root.pomoVisible) popC = root.i3PopCenter } }
+	Connections { target: root; function onPomoVisibleChanged() { if (root.pomoVisible) popC = root.popAnchor() } }
 	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	implicitWidth: 340

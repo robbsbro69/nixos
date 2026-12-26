@@ -142,9 +142,9 @@ hl.bind(
 )
 
 -- ── Screen Recording ──────────────────────────────────────────
-hl.bind(mod .. " + R", exec("~/.config/scripts/record-external.sh"), { description = "Record: External screen" })
-hl.bind(mod .. " + ALT + R", exec("~/.config/scripts/record-laptop.sh"), { description = "Record: Laptop screen" })
-hl.bind(mod .. " + CTRL + R", exec("~/.config/scripts/record-region.sh"), { description = "Record: Region" })
+hl.bind(mod .. " + R", exec("~/.config/scripts/record.sh output HDMI-A-1"), { description = "Record: External screen" })
+hl.bind(mod .. " + ALT + R", exec("~/.config/scripts/record.sh output eDP-1"), { description = "Record: Laptop screen" })
+hl.bind(mod .. " + CTRL + R", exec("~/.config/scripts/record.sh region"), { description = "Record: Region" })
 
 -- ── Session ───────────────────────────────────────────────────
 hl.bind(mod .. " + SHIFT + E", hl.dsp.exit(), { description = "Session: Exit Hyprland" })

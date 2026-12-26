@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Qt5Compat.GraphicalEffects
 import Quickshell.Services.SystemTray
 
@@ -20,7 +21,7 @@ PanelWindow {
 	// shrink both ends a little if they'd overlap (long titles on a side bar)
 	readonly property real sectionScale: vertical
 		? Math.min(1, (height - 20) / Math.max(1, bar.vertNeed))
-		: Math.min(1, (width - 20) / Math.max(1, leftSection.width + rightSection.width + 12))
+		: Math.min(1, (width - 20) / Math.max(1, leftSection.width + centerSection.width + rightSection.width + 12))
 	exclusionMode: root.barMode === "shown" && !(root.pomoZen && root.pomoZenHideBar) ? ExclusionMode.Auto : ExclusionMode.Ignore
 	anchors {
 		top: bar.barPosition !== "bottom"
@@ -45,33 +46,170 @@ PanelWindow {
 	// side bar: shrink both ends + media only if they'd overlap
 	readonly property bool enjoy: root.barStyle === "enjoy"   // Enjoy = Default look minus the work stuff
 	readonly property string style: enjoy ? "default" : root.barStyle
-	readonly property int secGap: style === "islands" ? 3 : style === "i3" ? 1 : style === "minimal" ? 1 : 2   // space between components
-	readonly property int pad: style === "i3" ? 8 : style === "minimal" ? 6 : 8    // padding inside a component
+	readonly property int secGap: bar.vertical ? 1 : (style === "islands" ? 2 : 1)   // space between components (tighter on a side bar)
+	readonly property int pad: style === "i3" ? 8 : 6    // padding inside a component
+	// Default bar: pill segments hugging the workspace / music / centre / status groups.
+	readonly property bool segmented: bar.style === "default" && root.barSeparate
+	readonly property real segPad: 8
+	readonly property real segGap: 6
+	readonly property real segRadius: root.barFloating ? 12 : 10
+	readonly property real segOffset: root.barFloating ? (bar.vertical ? bar.floatGap : bar.floatSide) : 0
+	readonly property real segCross: root.barFloating ? (bar.vertical ? bar.floatSide : bar.floatGap) : 0
+	readonly property real segCrossSize: Math.max(1, (bar.vertical ? bar.width : bar.height) - 2 * segCross)
+	readonly property real mediaPad: (bar.pad + 14) / 2   // built-in padding inside the media notch
+	readonly property int endInset: bar.segmented ? Math.round(bar.segPad) : (style === "floating" ? 6 : 2)   // gap from the bar's ends
 	readonly property int iconW: style === "default" || style === "islands" ? 28 : 24                        // icon-only components
-	readonly property real vertNeed: leftSection.height + rightSection.height + (bar.mediaText !== "" ? mediaNotch.height + 2 * secGap + 6 : 0) + 16
-	// side bar: media goes in the free space between both ends, never on top of them
-	readonly property real mediaLo: leftSection.y + leftSection.height * sectionScale + secGap + 3
-	readonly property real mediaHi: rightSection.y + rightSection.height * (1 - sectionScale) - secGap - 3
-	readonly property real mediaVis: mediaNotch.height * sectionScale
-	readonly property real mediaY: Math.max(mediaLo, Math.min(mediaHi - mediaVis, (height - mediaVis) / 2))
-	readonly property bool mediaFits: !vertical || mediaHi - mediaLo >= mediaVis
+	readonly property int iconBtnW: Math.max(18, bar.iconW - 6)    // compact right-side icon buttons
+	readonly property real vertNeed: leftSection.height + centerSection.height + rightSection.height + (bar.mediaText !== "" ? mediaNotch.height + 2 * secGap + 12 : 0) + 2 * bar.endInset
+	// side bar: top group = workspaces + music, center group centered, status group at the bottom
+	readonly property real mediaY: bar.vertical
+		? leftSection.y + leftSection.height * sectionScale + (bar.segmented ? bar.segPad + bar.segGap : secGap + 9)
+		: 0
+	readonly property real topGroupBottom: bar.vertical
+		? (bar.mediaText !== ""
+			? mediaY + mediaNotch.height * sectionScale
+			: leftSection.y + leftSection.height * sectionScale)
+		: leftSection.y + leftSection.height * sectionScale
+	readonly property real centerSectionY: {
+		var h = centerSection.height * sectionScale
+		var lo = topGroupBottom + secGap
+		var hi = rightSection.y + rightSection.height * (1 - sectionScale) - secGap - h
+		return Math.max(lo, Math.min(hi, (height - h) / 2))
+	}
+	readonly property bool mediaFits: true
     	color: "transparent"   // qs-update v33: window stays transparent; colour drawn below
+	readonly property var segBounds: {
+		var vert = bar.vertical
+		var off = bar.segOffset
+		var total = vert ? bar.height : bar.width
+		var pad = bar.segPad
+		var gap = bar.segGap
+		var hasMusic = mediaNotch.visible && (vert ? mediaNotch.height > 0 : mediaNotch.width > 0)
+		var lx = off
+		var wsEnd = off + (vert
+			? leftSection.y + leftSection.height * leftSection.scale
+			: leftSection.x + leftSection.width * leftSection.scale)
+		var lr = wsEnd + pad
+		var m0 = 0, m1 = 0
+		if (hasMusic) {
+			var mL = off + (vert
+				? mediaNotch.y + mediaNotch.height * (1 - mediaNotch.scale) / 2
+				: mediaNotch.x + mediaNotch.width * (1 - mediaNotch.scale) / 2)
+			var mR = off + (vert
+				? mediaNotch.y + mediaNotch.height * (1 + mediaNotch.scale) / 2
+				: mediaNotch.x + mediaNotch.width * (1 + mediaNotch.scale) / 2)
+			var mp = vert ? 0 : Math.max(0, bar.mediaPad - pad)
+			m0 = Math.max(mL + mp, lr + gap)
+			m1 = mR - mp
+		}
+		var c0, c1
+		if (vert) {
+			c0 = off + centerSectionY - pad
+			c1 = off + centerSectionY + centerSection.height * centerSection.scale + pad
+		} else {
+			c0 = off + centerSection.x + centerSection.width * (1 - centerSection.scale) / 2 - pad
+			c1 = off + centerSection.x + centerSection.width * (1 + centerSection.scale) / 2 + pad
+		}
+		var rx = off + (vert
+			? rightSection.y + rightSection.height * (1 - rightSection.scale) - pad
+			: rightSection.x + rightSection.width * (1 - rightSection.scale) - pad)
+		var rr = total - off
+		if (hasMusic) {
+			if (m1 > c0 - gap) {
+				var mm = (m1 + c0) / 2
+				m1 = Math.max(m0, mm - gap / 2)
+				c0 = mm + gap / 2
+				if (c0 < m1 + gap) c0 = m1 + gap
+			}
+		} else if (lr > c0 - gap) {
+			var m1g = (lr + c0) / 2
+			lr = m1g - gap / 2
+			c0 = m1g + gap / 2
+		}
+		if (c1 > rx - gap) {
+			var m2 = (c1 + rx) / 2
+			c1 = m2 - gap / 2
+			rx = m2 + gap / 2
+		}
+		return { lx: lx, lr: lr, hasMusic: hasMusic, m0: m0, m1: m1, c0: c0, c1: Math.max(c0, c1), rx: rx, rr: rr }
+	}
 	Rectangle {
+		visible: !bar.segmented
 		anchors.fill: parent
 		anchors.topMargin: bar.floatGap
 		anchors.bottomMargin: bar.floatGap
 		anchors.leftMargin: bar.floatSide
 		anchors.rightMargin: bar.floatSide
-		radius: 0
+		radius: root.barFloating ? 12 : 0
 		border.width: root.barFloating ? 1 : 0
 		border.color: Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, root.lightMode ? 0.12 : 0.07)
 		z: -1
 		color: root.barBg
 	}
+	Rectangle {   // workspace segment: square against the screen edge, rounded inner end
+		visible: bar.segmented
+		x: bar.vertical ? bar.segCross : bar.segBounds.lx
+		y: bar.vertical ? bar.segBounds.lx : bar.segCross
+		width: bar.vertical ? bar.segCrossSize : Math.max(0, bar.segBounds.lr - bar.segBounds.lx)
+		height: bar.vertical ? Math.max(0, bar.segBounds.lr - bar.segBounds.lx) : bar.segCrossSize
+		radius: bar.segRadius
+		topLeftRadius: root.barFloating ? bar.segRadius : 0
+		bottomLeftRadius: (root.barFloating || bar.vertical) ? bar.segRadius : 0
+		topRightRadius: (root.barFloating || !bar.vertical) ? bar.segRadius : 0
+		bottomRightRadius: bar.segRadius
+		color: root.barBg
+		border.width: 1
+		border.color: Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, root.lightMode ? 0.38 : 0.26)
+		antialiasing: true
+		z: -1
+	}
+	Rectangle {   // music segment: its own pill, separated from workspaces
+		visible: bar.segmented && bar.segBounds.hasMusic
+		x: bar.vertical ? bar.segCross : bar.segBounds.m0
+		y: bar.vertical ? bar.segBounds.m0 : bar.segCross
+		width: bar.vertical ? bar.segCrossSize : Math.max(0, bar.segBounds.m1 - bar.segBounds.m0)
+		height: bar.vertical ? Math.max(0, bar.segBounds.m1 - bar.segBounds.m0) : bar.segCrossSize
+		radius: bar.segRadius
+		color: root.barBg
+		border.width: 1
+		border.color: Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, root.lightMode ? 0.38 : 0.26)
+		antialiasing: true
+		z: -1
+	}
+	Rectangle {   // center segment: standalone pill
+		visible: bar.segmented
+		x: bar.vertical ? bar.segCross : bar.segBounds.c0
+		y: bar.vertical ? bar.segBounds.c0 : bar.segCross
+		width: bar.vertical ? bar.segCrossSize : Math.max(0, bar.segBounds.c1 - bar.segBounds.c0)
+		height: bar.vertical ? Math.max(0, bar.segBounds.c1 - bar.segBounds.c0) : bar.segCrossSize
+		radius: bar.segRadius
+		color: root.barBg
+		border.width: 1
+		border.color: Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, root.lightMode ? 0.38 : 0.26)
+		antialiasing: true
+		z: -1
+	}
+	Rectangle {   // status segment: rounded inner end, square against the screen edge
+		visible: bar.segmented
+		x: bar.vertical ? bar.segCross : bar.segBounds.rx
+		y: bar.vertical ? bar.segBounds.rx : bar.segCross
+		width: bar.vertical ? bar.segCrossSize : Math.max(0, bar.segBounds.rr - bar.segBounds.rx)
+		height: bar.vertical ? Math.max(0, bar.segBounds.rr - bar.segBounds.rx) : bar.segCrossSize
+		radius: bar.segRadius
+		topLeftRadius: bar.segRadius
+		bottomLeftRadius: (root.barFloating || !bar.vertical) ? bar.segRadius : 0
+		topRightRadius: (root.barFloating || bar.vertical) ? bar.segRadius : 0
+		bottomRightRadius: root.barFloating ? bar.segRadius : 0
+		color: root.barBg
+		border.width: 1
+		border.color: Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, root.lightMode ? 0.38 : 0.26)
+		antialiasing: true
+		z: -1
+	}
 	Rectangle {
 		// faint accent line on the edge that faces the windows (default style)
 		z: 5
-		visible: bar.style === "default" && !root.barFloating
+		visible: bar.style === "default" && !root.barFloating && !bar.segmented
 		readonly property color c: root.walColor13
 		color: Qt.rgba(c.r, c.g, c.b, root.lightMode ? 0.40 : 0.28)
 		width: bar.vertical ? 1 : bar.width
@@ -117,7 +255,7 @@ Item {
 	property color notchColor: root.card(0.88)
     	property color notchHoverColor: root.card(0.90)
     	property int notchRadius: 12
-		property int notchHeight: bar.vertical ? 28 : bar.thickness - 2 * bar.floatGap
+		property int notchHeight: bar.vertical ? 22 : bar.thickness - 2 * bar.floatGap
 		readonly property int floatGap: root.barFloating ? 4 : 0
 		readonly property int floatSide: root.barFloating ? 4 : 0
 		property string mediaPlayer: "%any"
@@ -134,6 +272,14 @@ Item {
 			when: bar.style !== "i3"   // i3 style sets it from the music block itself (hover / right-click)
 			value: !bar.vertical && bar.style !== "i3" && mediaNotch.visible && mediaNotch.width > 0
 				? bar.floatSide + mediaNotch.x + mediaNotch.width / 2 : -1
+		}
+		// vertical bar: keep the music panel's vertical anchor on the music notch
+		Binding {
+			target: root
+			property: "musicAnchorY"
+			when: bar.vertical
+			value: mediaNotch.visible && mediaNotch.width > 0
+				? bar.floatGap + mediaNotch.y + mediaNotch.height / 2 : -1
 		}
 		// media keys for the bar: the player that is PLAYING wins; no next/prev → seek 10 s
 		function mediaCtl() {
@@ -180,14 +326,24 @@ Item {
     	property string wifiSSID: ""
     	property int wifiStrength: 0
     	property bool btConnected: false
+    	property string btDevices: ""
     	property int batteryPercent: 0
     	property bool batteryCharging: false
     	property string batteryClass: ""
     	property string batteryTime: ""
     	property var cavaValues: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+	// fixed rainbow palette for the bar's cava bars (independent of theme)
+	readonly property var cavaBarColors: [
+		"#ff5f6d", "#ff8a5b", "#ffb347", "#ffd84d",
+		"#b8e986", "#4ade80", "#2dd4bf", "#38bdf8",
+		"#60a5fa", "#818cf8", "#c084fc", "#f472b6"
+	]
 
     	property real chargingPulse: 1.0
     	property real chargingFillAnim: 0.0
+	property real batteryShimmer: 0.0
+	property real batteryLowPulse: 1.0
+	property real batteryScale: 1.0
     	property bool volumeAdjusting: false
     	property real pendingVolume: 0
 
@@ -196,7 +352,7 @@ Item {
 	property var bgVals: []
 	property var bgColors: []
 	readonly property bool bgActive: bar.mediaClass === "playing"
-	// notch-style layouts (not i3/xp) are the only ones that draw cava/lyrics/charging anims
+	// notch-style layouts (not i3/xp) are the only ones that draw cava/charging anims
 	readonly property bool notchMode: (bar.style !== "i3" && bar.style !== "xp") || bar.vertical
 
 	function shuffleBgColors() {
@@ -268,6 +424,32 @@ Item {
 			easing.type: Easing.InOutSine 
 		}
 	}
+	// charging: a light band sweeps left→right inside the fill
+	SequentialAnimation {
+		id: batteryShimmerSeq
+		running: bar.batteryCharging
+		loops: Animation.Infinite
+		NumberAnimation { target: bar; property: "batteryShimmer"; from: 0; to: 1; duration: 1200; easing.type: Easing.InOutSine }
+		PauseAnimation { duration: 900 }
+	}
+	// low battery: slow red pulse instead of a static colour
+	SequentialAnimation {
+		id: batteryLowPulseSeq
+		running: bar.batteryClass === "critical" && !bar.batteryCharging
+		loops: Animation.Infinite
+		NumberAnimation { target: bar; property: "batteryLowPulse"; to: 0.45; duration: 900; easing.type: Easing.InOutSine }
+		NumberAnimation { target: bar; property: "batteryLowPulse"; to: 1; duration: 900; easing.type: Easing.InOutSine }
+	}
+	// a tiny pop each time the percentage ticks
+	SequentialAnimation {
+		id: batteryPopSeq
+		NumberAnimation { target: bar; property: "batteryScale"; to: 1.12; duration: 110; easing.type: Easing.OutCubic }
+		NumberAnimation { target: bar; property: "batteryScale"; to: 1; duration: 230; easing.type: Easing.OutBack }
+	}
+	Connections {
+		target: bar
+		function onBatteryPercentChanged() { batteryPopSeq.restart() }
+	}
 
 	Timer {
 		interval: 1500
@@ -281,7 +463,7 @@ Item {
 
 	Process {
 		id: cavaProc
-		running: false
+		running: bar.mediaClass === "playing" && bar.notchMode
 		command: ["cava", "-p", Quickshell.env("HOME") + "/.config/cava/config_raw"]
 		stdout: SplitParser {
 			onRead: data => {
@@ -422,12 +604,14 @@ Item {
 
 	Process {
 		id: networkProc
-        	command: ["bash", "-c", "wifi=$(nmcli -t -f active,ssid,signal dev wifi 2>/dev/null | grep '^yes' | head -1); if [ -n \"$wifi\" ]; then ssid=$(echo \"$wifi\" | cut -d: -f2); sig=$(echo \"$wifi\" | cut -d: -f3); echo \"1|$ssid|$sig\"; else echo '0||0'; fi; bt='0'; bluetoothctl devices Connected 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g' | grep -q '^Device' && bt='1'; echo \"bt:$bt\""]
+        	command: ["bash", "-c", "wifi=$(nmcli -t -f active,ssid,signal dev wifi 2>/dev/null | grep '^yes' | head -1); if [ -n \"$wifi\" ]; then ssid=$(echo \"$wifi\" | cut -d: -f2); sig=$(echo \"$wifi\" | cut -d: -f3); echo \"1|$ssid|$sig\"; else echo '0||0'; fi; bt=$(bluetoothctl devices Connected 2>/dev/null | sed -r 's/\\x1b\\[[0-9;]*m//g' | grep '^Device' | cut -d' ' -f3- | paste -sd, -); echo \"bt:$bt\""]
         	stdout: SplitParser {
 			onRead: data => {
 				var line = data.trim()
 				if (line.startsWith("bt:")) {
-					bar.btConnected = line.endsWith("1")
+					var names = line.slice(3)
+					bar.btConnected = names.length > 0
+					bar.btDevices = names.split(",").join(", ")
 				} else {
 					var parts = line.split("|")
 					bar.wifiConnected = parts[0] === "1"
@@ -447,7 +631,7 @@ Item {
 			if (!batteryProc.running) batteryProc.running = true 
 		}
 	}
-	
+
 	Process {
 		id: batteryProc
 		command: ["bash", "-c", "cap=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1); status=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1); time=''; if command -v upower >/dev/null 2>&1; then if [ \"$status\" = \"Discharging\" ]; then time=$(upower -i $(upower -e | grep BAT) 2>/dev/null | grep 'time to empty' | awk '{print $4 $5}'); elif [ \"$status\" = \"Charging\" ]; then time=$(upower -i $(upower -e | grep BAT) 2>/dev/null | grep 'time to full' | awk '{print $4 $5}'); fi; fi; [ -z \"$cap\" ] && cap=0; echo \"$cap|$status|$time\""]
@@ -505,11 +689,14 @@ Item {
     property string tooltip: ""
     property real natWidth: 36                  // the notch's length along a horizontal bar
     property Component vert: null               // upright layout for a side bar (optional)
+    property real vertPad: 0                    // extra vertical breathing room on a side bar
     default property alias content: contentItem.data
     readonly property bool hasVert: bar.vertical && vert !== null
     // side bar without its own layout: narrow notches stay upright, wide ones turn sideways
     readonly property bool rot: bar.vertical && !hasVert && natWidth > bar.thickness * 1.15
-    readonly property real vertLen: vertLoader.item ? vertLoader.item.implicitHeight + 8 : 30
+    // side bar: compact cells; stacked layouts are only as tall as their content (+ optional padding)
+    readonly property real vertLen: vertLoader.item
+        ? Math.max(bar.notchHeight, vertLoader.item.implicitHeight + notchRoot.vertPad * 2) : bar.notchHeight
     property bool sep: true                     // divider before this notch (not on the first one)
     property bool pill: false                   // Floating style: this notch gets its own box (music)
     onHoveredChanged: if (hovered) {
@@ -593,6 +780,191 @@ Item {
         sourceComponent: notchRoot.vert
     }
 }
+
+	// ── phone-style battery: animated fill with the % rendered inside ──
+	component BatteryIcon: Item {
+		id: battIcon
+		width: 32
+		height: 15
+		implicitWidth: width
+		implicitHeight: height
+		property real extraScale: 1.0
+		scale: bar.batteryScale * extraScale
+		readonly property color tint: bar.batteryClass === "charging" ? root.walColor2
+			: bar.batteryClass === "critical" ? root.walColor1
+			: bar.batteryClass === "warning" ? root.walColor4 : root.walColor13
+		opacity: bar.batteryClass === "critical" && !bar.batteryCharging ? bar.batteryLowPulse : 1
+		Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+		Rectangle {
+			id: batteryBody
+			anchors.left: parent.left
+			anchors.verticalCenter: parent.verticalCenter
+			width: 28
+			height: 15
+			radius: bar.batteryPercent >= 100 ? 3.5 : 3
+			color: "transparent"
+			border.width: bar.batteryPercent >= 100 ? 0 : 1.5
+			border.color: Qt.rgba(battIcon.tint.r, battIcon.tint.g, battIcon.tint.b,
+				bar.batteryCharging ? 0.4 : 1)
+			antialiasing: true
+			Behavior on border.width { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+			Behavior on border.color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+
+			Rectangle {
+				id: batteryFill
+				anchors.left: parent.left
+				anchors.leftMargin: bar.batteryPercent >= 100 ? 0 : 2
+				anchors.verticalCenter: parent.verticalCenter
+				width: {
+					if (bar.batteryPercent >= 100) return parent.width
+					var base = Math.max(0, (parent.width - 5) * bar.batteryPercent / 100)
+					if (bar.batteryCharging) {
+						var extra = (parent.width - 5 - base) * bar.chargingFillAnim * 0.3
+						return base + extra
+					}
+					return base
+				}
+				height: bar.batteryPercent >= 100 ? parent.height : parent.height - 4
+				radius: bar.batteryPercent >= 100 ? 3.5 : 1.5
+				color: battIcon.tint
+				antialiasing: true
+				clip: true
+				Behavior on width { NumberAnimation { duration: bar.batteryCharging ? 450 : 650; easing.type: Easing.OutCubic } }
+				Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+				Behavior on radius { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+				Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+
+				// charging shimmer band
+				Rectangle {
+					width: Math.max(7, batteryBody.width * 0.45)
+					height: batteryFill.height
+					radius: height / 2
+					y: 0
+					x: -width + bar.batteryShimmer * (batteryFill.width + width)
+					color: Qt.rgba(1, 1, 1, 0.32)
+					visible: bar.batteryCharging && bar.batteryPercent < 100
+					antialiasing: true
+				}
+			}
+
+			// pulsing border glow while charging
+			Rectangle {
+				anchors.fill: parent
+				radius: batteryBody.radius
+				color: "transparent"
+				border.width: batteryBody.border.width
+				border.color: battIcon.tint
+				antialiasing: true
+				visible: bar.batteryCharging && bar.batteryPercent < 100
+				opacity: bar.chargingPulse
+			}
+		}
+
+		// battery nub
+		Rectangle {
+			anchors.left: batteryBody.right
+			anchors.leftMargin: 1.5
+			anchors.verticalCenter: parent.verticalCenter
+			width: 2.5
+			height: 6
+			radius: 1
+			color: battIcon.tint
+			visible: bar.batteryPercent < 100
+			antialiasing: true
+			Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+		}
+
+		// % inside: dark over the filled part, accent over the empty part
+		Item {
+			id: fillTextClip
+			x: batteryBody.x
+			y: batteryBody.y
+			height: batteryBody.height
+			width: Math.min(batteryBody.width, batteryFill.x + batteryFill.width)
+			clip: true
+			Text {
+				x: (batteryBody.width - implicitWidth) / 2
+				y: (batteryBody.height - implicitHeight) / 2
+				text: bar.batteryPercent + "%"
+				color: root.walBackground
+				font.pixelSize: 8
+				font.bold: true
+				font.family: "JetBrainsMono Nerd Font"
+			}
+		}
+		Item {
+			id: emptyTextClip
+			x: batteryBody.x + fillTextClip.width
+			y: batteryBody.y
+			height: batteryBody.height
+			width: Math.max(0, batteryBody.width - fillTextClip.width)
+			clip: true
+			Text {
+				x: (batteryBody.width - implicitWidth) / 2 - fillTextClip.width
+				y: (batteryBody.height - implicitHeight) / 2
+				text: bar.batteryPercent + "%"
+				color: battIcon.tint
+				font.pixelSize: 8
+				font.bold: true
+				font.family: "JetBrainsMono Nerd Font"
+			}
+		}
+	}
+
+	// ── volume dial: ring meter with the % inside ──
+	component VolumeDial: Item {
+		id: volDial
+		width: 24
+		height: 24
+		implicitWidth: width
+		implicitHeight: height
+		readonly property bool muted: bar.volumeMuted
+		readonly property int level: muted ? 0 : Math.max(0, Math.min(100, bar.volumePercent))
+		readonly property color tint: muted ? root.walColor8 : root.walColor5
+
+		// dim track
+		Rectangle {
+			anchors.fill: parent
+			radius: width / 2
+			color: "transparent"
+			border.width: 2
+			border.color: Qt.rgba(volDial.tint.r, volDial.tint.g, volDial.tint.b, 0.22)
+			antialiasing: true
+			Behavior on border.color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+		}
+
+		// level arc
+		Shape {
+			anchors.fill: parent
+			ShapePath {
+				fillColor: "transparent"
+				strokeColor: volDial.tint
+				strokeWidth: 2
+				capStyle: ShapePath.RoundCap
+				Behavior on strokeColor { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+				PathAngleArc {
+					centerX: volDial.width / 2
+					centerY: volDial.height / 2
+					radiusX: volDial.width / 2 - 1
+					radiusY: volDial.height / 2 - 1
+					startAngle: -90
+					sweepAngle: volDial.level >= 100 ? 359.99 : 360 * volDial.level / 100
+					Behavior on sweepAngle { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+				}
+			}
+		}
+
+		Text {
+			anchors.centerIn: parent
+			text: volDial.muted ? "–" : bar.volumePercent + "%"
+			color: volDial.tint
+			font.pixelSize: 7
+			font.bold: true
+			font.family: "JetBrainsMono Nerd Font"
+			Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+		}
+	}
 	// ════════ end XP taskbar ════════════════════════════════════════════════
 
 	// ── i3status look (style "i3"): workspace buttons left, i3status text line right ──
@@ -805,11 +1177,12 @@ Item {
 					: bar.batteryClass === "critical" || bar.batteryPercent <= 10 ? i3Layout.bad
 					: bar.batteryClass === "warning" || bar.batteryPercent <= 25 ? i3Layout.degraded : i3Layout.txt
 				onLeftClick: root.toggleScreenTime()
+				onRightClick: root.toggleHeadphonePanel()
 			}
 			I3Block {
 				label: i3Layout.clock
-				onLeftClick: root.toggleClockPanel()
-				onRightClick: root.toggleCalendar()
+				onLeftClick: root.toggleCalendar()
+				onRightClick: root.toggleClockPanel()
 			}
 			// tray
 			Row {
@@ -917,11 +1290,14 @@ Item {
 	// ── end i3status look ──
 
 		// system meter (qs-update: sys-meter) ───────────────
-		Timer { interval: 2500; running: true; repeat: true; triggeredOnStart: true
+		readonly property string metricsScript: Quickshell.env("HOME") + "/.config/quickshell/assets/metrics.py"
+		Timer { interval: bar.sysMeterOpen ? 1000 : 4000; running: true; repeat: true; triggeredOnStart: true
 			onTriggered: if (!metricsProc.running) metricsProc.running = true }
 		Process {
 			id: metricsProc
-			command: ["bash", "-c", "python3 " + Quickshell.env("HOME") + "/.config/quickshell/assets/metrics.py detail"]
+			command: bar.sysMeterOpen
+				? ["python3", bar.metricsScript, "detail"]
+				: ["python3", bar.metricsScript]
 			stdout: StdioCollector {
 				onStreamFinished: {
 					try {
@@ -942,7 +1318,7 @@ Item {
 					Math.max(8, Math.min(bar.height - implicitHeight - 8, Math.round(root.i3PopCenter - implicitHeight / 2))), 1, 1)
 				: Qt.rect(Math.round(root.i3PopCenter - 150), bar.barPosition === "top" ? bar.height + 8 : -(implicitHeight + 8), 1, 1)
 			implicitWidth: 300
-			implicitHeight: 290
+			implicitHeight: 320
 			visible: bar.sysMeterOpen
 			color: "transparent"
 			HoverHandler { id: smHH }
@@ -1013,7 +1389,7 @@ Item {
 		readonly property string openPanels: root.popupFlags.filter(function(f) { return !!root[f] }).join(",")
 		onOpenPanelsChanged: if (openPanels !== "") { bar.sysMeterOpen = false; bar.extrasOpen = false }
 		function closeShellPanels() { root.popupFlags.forEach(function(f) { if (root[f]) root[f] = false }) }
-		onSysMeterOpenChanged: if (sysMeterOpen) { bar.extrasOpen = false; bar.closeShellPanels() }
+		onSysMeterOpenChanged: if (sysMeterOpen) { bar.extrasOpen = false; bar.closeShellPanels(); if (!metricsProc.running) metricsProc.running = true }
 		onExtrasOpenChanged: if (extrasOpen) { bar.sysMeterOpen = false; bar.closeShellPanels() }
 
 		// ── extras popup: right-click the clipboard icon (non-i3 styles get what the i3 blocks show) ──
@@ -1256,10 +1632,21 @@ Item {
 			border.width: 1
 			border.color: Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, root.lightMode ? 0.14 : 0.08)
 		}
+		Rectangle {
+			visible: bar.style === "floating" && !bar.vertical && centerSection.width > 0
+			x: centerSection.x + centerSection.width * (1 - centerSection.scale) / 2 - 8
+			y: 2
+			width: centerSection.width * centerSection.scale + 16
+			height: parent.height - 4
+			radius: 10
+			color: Qt.rgba(root.walBackground.r, root.walBackground.g, root.walBackground.b, 0.88)
+			border.width: 1
+			border.color: Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, root.lightMode ? 0.14 : 0.08)
+		}
 		Grid {
 			id: leftSection
-			x: bar.vertical ? (parent.width - width) / 2 : (bar.style === "floating" ? 14 : 8)
-			y: bar.vertical ? 8 : (parent.height - height) / 2
+			x: bar.vertical ? (parent.width - width) / 2 : bar.endInset
+			y: bar.vertical ? bar.endInset : (parent.height - height) / 2
 			columns: bar.vertical ? 1 : 999
 			flow: bar.vertical ? Grid.TopToBottom : Grid.LeftToRight
 			horizontalItemAlignment: Grid.AlignHCenter
@@ -1267,120 +1654,37 @@ Item {
 			scale: bar.sectionScale
 			transformOrigin: bar.vertical ? Item.Top : Item.Left
 			spacing: bar.secGap
-			Notch {
-				natWidth: bar.iconW
-				hovered: appsMA.containsMouse
-				tooltip: "Apps / Wallpapers"
-				Item {
-					anchors.fill: parent
-					Text {
-						anchors.centerIn: parent
-						text: "󱄅"
-                        			color: root.walColor13
-                        			font.pixelSize: 16
-                        			font.family: "JetBrainsMono Nerd Font"
-					}
-				}
-				MouseArea {
-					id: appsMA
-                    			anchors.fill: parent
-                    			hoverEnabled: true
-                    			cursorShape: Qt.PointingHandCursor
-                    			acceptedButtons: Qt.LeftButton | Qt.RightButton
-                    			onClicked: function(mouse) {
-						if (mouse.button === Qt.RightButton) {
-							root.toggleLauncherTab(1)
-						} else {
-							root.toggleLauncherTab(0)
-						}
-					}
-				}
-			}
-			Notch {
-			  natWidth: clockRow.implicitWidth + bar.pad
-			 vert: Component {
-				 Column {
-					 spacing: 0
-					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "hh"); color: root.walColor5; font.pixelSize: 15; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "mm"); color: root.walColor5; font.pixelSize: 15; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "AP"); color: root.walColor8; font.pixelSize: 8; font.family: "JetBrainsMono Nerd Font" }
-					 Item { width: 1; height: 4 }
-					 Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 16; height: 1; color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.35) }
-					 Item { width: 1; height: 4 }
-					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "d"); color: root.walForeground; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "MMM"); color: root.walColor8; font.pixelSize: 8; font.family: "JetBrainsMono Nerd Font" }
-				 }
-			 }
-			  hovered: clockMA.containsMouse
-			  tooltip: Qt.formatDateTime(new Date(), "dddd, MMMM d, yyyy")
-			  Item {
-			      anchors.fill: parent
-			      Row {
-			          id: clockRow
-			          anchors.centerIn: parent
-			          spacing: 8
-			          Text {
-			              id: clockLabel
-			              anchors.verticalCenter: parent.verticalCenter
-			              text: Qt.formatDateTime(new Date(), "hh:mm AP")
-			              color: root.walColor5
-			              font.pixelSize: 11
-			              font.bold: true
-			              font.family: "JetBrainsMono Nerd Font"
-			          }
-			          Rectangle {
-			              width: 1
-			              height: 14
-			              anchors.verticalCenter: parent.verticalCenter
-			              color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.3)
-			          }
-			          Text {
-			              id: dateLabel
-			              anchors.verticalCenter: parent.verticalCenter
-			              text: Qt.formatDateTime(new Date(), "MMM d, ddd")
-			              color: root.walColor5
-						font.pixelSize: 11
-						font.bold: true
-						font.family: "JetBrainsMono Nerd Font"
-			          }
-			      }
-			  }
-			  MouseArea {
-			      id: clockMA
-			      anchors.fill: parent
-			      hoverEnabled: true
-			      cursorShape: Qt.PointingHandCursor
-			      acceptedButtons: Qt.LeftButton | Qt.RightButton
-			      onClicked: function(mouse) {
-			          if (mouse.button === Qt.RightButton) {
-			              root.toggleCalendar()
-			          } else {
-			              root.toggleClockPanel()
-			          }
-			      }
-			  }
-			  Timer {
-			      interval: 1000
-			      running: true
-			      repeat: true
-			      triggeredOnStart: true
-			      onTriggered: {
-			          clockLabel.text = Qt.formatDateTime(new Date(), "hh:mm AP")
-			          dateLabel.text  = Qt.formatDateTime(new Date(), "MMM d, ddd")
-			      }
-			  }
-			}
 Notch {
     id: workspacesNotch
-    natWidth: wsContainer.width + 1
+    // always 1-5, plus the focused one and any occupied workspace above that, sorted numerically
+    readonly property var wsIds: {
+        var ids = {}
+        for (var n = 1; n <= 5; n++) ids[n] = true
+        var f = Hyprland.focusedWorkspace
+        if (f && f.id > 0) ids[f.id] = true
+        var v = Hyprland.workspaces.values
+        for (var i = 0; i < v.length; i++) if (v[i].id > 0) ids[v[i].id] = true
+        var a = []
+        for (var k in ids) a.push(parseInt(k))
+        a.sort(function(x, y) { return x - y })
+        return a
+    }
+    // workspace label: 1-5 as I-V, then VI, VII ... (digits beyond X)
+    function wsLabel(n) {
+        if (n < 1 || n > 10) return String(n)
+        var r = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+        return r[n - 1]
+    }
+    natWidth: wsIds.length > 0 ? wsContainer.width + 1 : 0
     vert: Component {
         Column {
             spacing: 3
             Repeater {
-                model: 10
+                model: workspacesNotch.wsIds
                 Rectangle {
                     id: vws
-                    readonly property int wsId: index + 1
+                    required property var modelData
+                    readonly property int wsId: modelData
                     readonly property bool isActive: Hyprland.focusedWorkspace ? Hyprland.focusedWorkspace.id === wsId : false
                     readonly property bool hasWindows: {
                         var vals = Hyprland.workspaces.values
@@ -1388,18 +1692,17 @@ Notch {
                         return false
                     }
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: 20
-                    height: isActive ? 30 : 20
-                    radius: 10
-                    color: isActive ? root.walColor13 : (vwsMa.containsMouse ? Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, 0.3) : "transparent")
-                    Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+                    width: 18
+                    height: 18
+                    radius: 9
+                    color: vwsMa.containsMouse ? Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, 0.3) : "transparent"
                     Behavior on color { ColorAnimation { duration: 200 } }
                     Text {
                         anchors.centerIn: parent
-                        text: String(vws.wsId)
-                        color: vws.isActive ? root.walBackground : vws.hasWindows ? root.walForeground
+                        text: workspacesNotch.wsLabel(vws.wsId)
+                        color: vws.isActive ? root.walColor13 : vws.hasWindows ? root.walForeground
                             : Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, 0.35)
-                        font.pixelSize: 12
+                        font.pixelSize: 10
                         font.bold: true
                         font.family: "JetBrainsMono Nerd Font"
                     }
@@ -1432,25 +1735,6 @@ Notch {
             width: wsRow.implicitWidth
             height: 18
 
-            Rectangle {
-                id: wsHighlight
-                height: bar.style === "i3" ? bar.thickness - 4 : 18
-                radius: bar.style === "i3" ? 2 : 9
-                z: 0
-                property real targetX: 0
-                property real targetWidth: 26
-                x: targetX
-                width: targetWidth
-                color: root.walColor13
-                antialiasing: true
-                Behavior on x {
-                    NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-                }
-                Behavior on width {
-                    NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-                }
-            }
-
             Row {
                 id: wsRow
                 anchors.centerIn: parent
@@ -1458,11 +1742,12 @@ Notch {
 
                 Repeater {
                     id: wsRepeater
-                    model: 10
+                    model: workspacesNotch.wsIds
 
                     Item {
                         id: wsDelegate
-                        readonly property int wsId: index + 1
+                        required property var modelData
+                        readonly property int wsId: modelData
                         readonly property bool isActive: Hyprland.focusedWorkspace
                             ? Hyprland.focusedWorkspace.id === wsId
                             : false
@@ -1479,16 +1764,6 @@ Notch {
                         height: 18
                         z: 1
 
-                        onIsActiveChanged: if (isActive) updateHighlight()
-                        onXChanged: if (isActive) updateHighlight()
-                        onWidthChanged: if (isActive) updateHighlight()
-                        Component.onCompleted: if (isActive) updateHighlight()
-
-                        function updateHighlight() {
-                            wsHighlight.targetX = x
-                            wsHighlight.targetWidth = width
-                        }
-
                         Rectangle {
                             anchors.fill: parent
                             radius: 9
@@ -1504,9 +1779,9 @@ Notch {
                         Text {
                             id: wsText
                             anchors.centerIn: parent
-                            text: String(wsDelegate.wsId)
+                            text: workspacesNotch.wsLabel(wsDelegate.wsId)
                             color: wsDelegate.isActive
-                                ? root.walBackground
+                                ? root.walColor13
                                 : wsDelegate.hasWindows
                                     ? root.walForeground
                                     : Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, 0.35)
@@ -1544,12 +1819,15 @@ Notch {
 		}
 		Notch {
 			id: mediaNotch
-			x: bar.vertical ? (parent.width - width) / 2 : leftSection.x + leftSection.width * leftSection.scale + bar.secGap + 8
+			x: bar.vertical ? (parent.width - width) / 2
+				: leftSection.x + leftSection.width * leftSection.scale
+					+ (bar.segmented ? 2 * bar.segPad + bar.segGap - bar.mediaPad : bar.secGap + 4)
 			y: bar.vertical ? bar.mediaY - height * (1 - bar.sectionScale) / 2 : 0
 			sep: false
 			pill: true
+			vertPad: 6
 			scale: bar.sectionScale
-            		natWidth: bar.mediaText !== "" ? mediaContent.width + bar.pad + 6 : 0
+            		natWidth: bar.mediaText !== "" ? mediaContent.width + bar.pad + 14 : 0
 			vert: Component {
 				Column {
 					spacing: 3
@@ -1590,8 +1868,7 @@ Notch {
 						anchors.horizontalCenter: parent.horizontalCenter
 						spacing: 10
 						Item {
-							visible: false
-							width: 0
+							width: cavaRow.implicitWidth
 							height: 14
 							anchors.verticalCenter: parent.verticalCenter
 							Row {
@@ -1605,7 +1882,7 @@ Notch {
 										height: Math.max(3, bar.cavaValues[index] * 14)
 										radius: 1.25
 										anchors.verticalCenter: parent.verticalCenter
-										color: root.walColor5
+										color: bar.cavaBarColors[index % bar.cavaBarColors.length]
 										antialiasing: true
 										Behavior on height { 
 											NumberAnimation { 
@@ -1680,259 +1957,128 @@ Notch {
 				}
 			}
 			}
-		// ── bar-lyrics3 (ticker) + subs v2: synced lyrics (LRCLIB) / YouTube subtitles in the free space between music and the right side ──
-		Item {
-			id: lyricStrip
-			readonly property real leftEdge: mediaNotch.visible && mediaNotch.width > 0
-				? mediaNotch.x + mediaNotch.width + 14
-				: leftSection.x + leftSection.width * leftSection.scale + 14
-			readonly property real rightEdge: rightSection.x + rightSection.width * (1 - rightSection.scale) - 14
-			readonly property string script: Quickshell.env("HOME") + "/.config/quickshell/assets/lyrics.py"
-			readonly property string subsScript: Quickshell.env("HOME") + "/.config/quickshell/assets/subs.py"
-			readonly property bool isBrowser: /firefox|zen|chrom|brave|vivaldi|librewolf|floorp/i.test(bar.mediaPlayer)
-			property bool triedSubs: false
-			property int retries: 0
-			property string source: ""        // "lyrics" | "subs"
-			x: leftEdge
-			y: 0
-			width: Math.max(0, rightEdge - leftEdge)
-			height: parent.height
-			clip: true
-			visible: !bar.vertical && bar.style !== "i3" && width > 80 && bar.mediaText !== "" && lines.length > 0
 
-			property string key: ""
-			property var lines: []
-			property int lyrIdx: -1
-			property real basePos: 0
-			property real baseAt: 0
-			property real pos: 0
-			property bool playing: false
-			property real progress: 0
-			readonly property string cur: lyrIdx >= 0 && lyrIdx < lines.length ? lines[lyrIdx][1] : ""
-
-			function refetch() {
-				var k = JSON.stringify([bar._pendingArtist, bar._pendingTitle, bar.mediaLength, bar.mediaUrl])
-				if (bar._pendingTitle === "" || k === key) return
-				key = k
-				lines = []
-				lyrIdx = -1
-				w0 = 0
-				triedSubs = false
-				retries = 0
-				source = ""
-				runLyrics()
-			}
-			function runLyrics() {
-				lyrProc.running = false
-				lyrProc.command = ["python3", script, key, bar._pendingArtist, bar._pendingTitle, "" + bar.mediaLength]
-				Qt.callLater(function() { lyrProc.running = true })
-			}
-			function runSubs() {
-				triedSubs = true
-				retries = 0
-				subsProc.running = false
-				subsProc.command = ["python3", subsScript, key, bar._pendingTitle, bar._pendingArtist, "" + bar.mediaLength, bar.mediaUrl]
-				Qt.callLater(function() { subsProc.running = true })
-			}
-			function gotResult(o, kind) {
-				if (o.key !== key) return
-				if (o.ok) {
-					source = kind
-					lyrIdx = -1
-					w0 = 0
-					lines = o.lines
-					locate()
-					return
-				}
-				var net = ("" + o.why).indexOf("network") === 0
-				if (net && retries < 3) { retries++; retryTimer.kind = kind; retryTimer.restart(); return }
-				if (kind === "lyrics" && isBrowser && !triedSubs) runSubs()
-			}
-			Timer {
-				id: retryTimer
-				property string kind: "lyrics"
-				interval: 30000
-				onTriggered: kind === "subs" ? lyricStrip.runSubs() : lyricStrip.runLyrics()
-			}
-			function locate() {
-				var p = pos + 0.2, i = lyrIdx
-				if (i < 0 || i >= lines.length || lines[i][0] > p) i = -1
-				while (i + 1 < lines.length && lines[i + 1][0] <= p) i++
-				if (i !== lyrIdx) lyrIdx = i
-				if (i < 0) { progress = 0; return }
-				var st = lines[i][0]
-				var en = i + 1 < lines.length ? lines[i + 1][0] : st + 5
-				progress = Math.max(0, Math.min(1, (pos - st) / Math.max(0.5, en - st)))
-			}
-			
-			Connections {
-				target: bar
-				function onMediaTextChanged() { lyrDebounce.restart() }
-				function onMediaUrlChanged() { lyrDebounce.restart() }
-				function onMediaLengthChanged() { lyrDebounce.restart() }
-			}
-			Timer { id: lyrDebounce; interval: 700; onTriggered: lyricStrip.refetch() }
-			Process {
-				id: lyrProc
-				stdout: StdioCollector {
-					onStreamFinished: {
-						try { lyricStrip.gotResult(JSON.parse(this.text.trim().split("\n").pop()), "lyrics") } catch (e) {}
+		// ── center: launcher icon + clock/date ──
+		Grid {
+			id: centerSection
+			x: (parent.width - width) / 2
+			y: bar.vertical ? bar.centerSectionY : (parent.height - height) / 2
+			columns: bar.vertical ? 1 : 999
+			flow: bar.vertical ? Grid.TopToBottom : Grid.LeftToRight
+			horizontalItemAlignment: Grid.AlignHCenter
+			verticalItemAlignment: Grid.AlignVCenter
+			scale: bar.sectionScale
+			transformOrigin: bar.vertical ? Item.Top : Item.Center
+			spacing: bar.secGap
+			Notch {
+				natWidth: bar.iconW
+				hovered: appsMA.containsMouse
+				tooltip: "Apps / Wallpapers"
+				Item {
+					anchors.fill: parent
+					Text {
+						anchors.centerIn: parent
+						text: "󱄅"
+                        			color: root.walColor13
+                        			font.pixelSize: 16
+                        			font.family: "JetBrainsMono Nerd Font"
 					}
 				}
-			}
-			Process {
-				id: subsProc
-				stdout: StdioCollector {
-					onStreamFinished: {
-						try { lyricStrip.gotResult(JSON.parse(this.text.trim().split("\n").pop()), "subs") } catch (e) {}
-					}
-				}
-			}
-			// real playback position, re-synced every second
-			Process {
-				id: lyrPosProc
-				// status + position straight from the player (falls back to any player)
-				command: ["bash", "-c",
-					"f='{{status}} {{position}}'; playerctl -p \"$1\" metadata --format \"$f\" 2>/dev/null || playerctl metadata --format \"$f\"",
-					"_", bar.mediaPlayer]
-				stdout: StdioCollector {
-					onStreamFinished: {
-						var parts = this.text.trim().split(/\s+/)
-						var v = parseFloat(parts[1]) / 1e6
-						if (parts.length < 2 || isNaN(v)) return
-						lyricStrip.playing = parts[0] === "Playing"
-						lyricStrip.basePos = v
-						lyricStrip.baseAt = Date.now()
-						lyricStrip.pos = v
-						lyricStrip.locate()
-					}
-				}
-			}
-			Timer {
-				interval: 1000
-				running: lyricStrip.visible && lyricStrip.lines.length > 0 && bar.mediaText !== ""
-				repeat: true
-				triggeredOnStart: true
-				onTriggered: if (!lyrPosProc.running) lyrPosProc.running = true
-			}
-			Timer {
-				interval: 33
-				running: lyricStrip.visible && lyricStrip.lines.length > 0 && lyricStrip.playing && lyricStrip.baseAt > 0
-				repeat: true
-				onTriggered: {
-					lyricStrip.pos = lyricStrip.basePos + (Date.now() - lyricStrip.baseAt) / 1000
-					lyricStrip.locate()
-				}
-			}
-
-			// one long joined line of lyrics, moving right → left, synced to the song
-			readonly property real anchorX: width * 0.30     // where the line being sung sits
-			property var starts: []
-			property real offset: 0
-			property int w0: 0                                  // first line that has an item
-			readonly property int w1: Math.min(lines.length, w0 + 30)
-			readonly property var shown: lines.slice(w0, w1)
-			onLyrIdxChanged: {
-				if (lyrIdx < 0) { if (w0 !== 0) { w0 = 0; starts = [] } return }
-				if (lyrIdx < w0 || lyrIdx - w0 > 10 || lyrIdx >= w1 - 8) {
-					var nw = Math.max(0, lyrIdx - 3)
-					if (nw !== w0) { w0 = nw; starts = [] }
-				}
-			}
-			function measure() {
-				var st = []
-				for (var i = 0; i < lyrRep.count; i++) {
-					var it = lyrRep.itemAt(i)
-					st.push(it ? it.x : 0)
-				}
-				starts = st
-			}
-			function place() {
-				var n = lines.length
-				if (n === 0 || starts.length !== shown.length) return
-				var t = pos, s
-				if (w0 === 0 && t < lines[0][0]) {
-					// intro: first line drifts in from the right edge
-					var f = lines[0][0] > 0 ? Math.max(0, t) / lines[0][0] : 1
-					s = -(width - anchorX) * (1 - f)
-				} else {
-					var i = Math.max(0, lyrIdx)
-					var t0 = lines[i][0]
-					var t1 = i + 1 < n ? lines[i + 1][0] : t0 + 4
-					var li = i - w0
-					if (li < 0 || li >= starts.length) return
-					var a = starts[li]
-					var b = li + 1 < starts.length ? starts[li + 1] : lyrRow.width
-					s = a + (b - a) * Math.min(1.5, (t - t0) / Math.max(0.3, t1 - t0))
-				}
-				offset = s
-			}
-			onPosChanged: place()
-			onWidthChanged: place()
-
-			Row {
-				id: lyrRow
-				x: lyricStrip.anchorX - lyricStrip.offset
-				anchors.verticalCenter: parent.verticalCenter
-				spacing: 0
-				onWidthChanged: Qt.callLater(function() { lyricStrip.measure(); lyricStrip.place() })
-				Repeater {
-					id: lyrRep
-					model: lyricStrip.shown
-					delegate: Row {
-						required property var modelData
-						required property int index
-						readonly property int gi: index + lyricStrip.w0
-						readonly property bool now: gi === lyricStrip.lyrIdx
-						readonly property bool past: gi < lyricStrip.lyrIdx
-						spacing: 0
-						Text {
-							text: modelData[1] !== "" ? modelData[1] : "♪"
-							color: now ? (lyricStrip.source === "subs" ? root.walColor6 : root.walColor5) : root.walForeground
-							opacity: now ? 1 : (past ? 0.30 : 0.55)
-							font.pixelSize: 11
-							font.family: "JetBrainsMono Nerd Font"
-							Behavior on opacity { NumberAnimation { duration: 250 } }
-						}
-						Text {
-							text: "   •   "
-							color: root.walColor8
-							opacity: 0.45
-							font.pixelSize: 11
-							font.family: "JetBrainsMono Nerd Font"
+				MouseArea {
+					id: appsMA
+                    			anchors.fill: parent
+                    			hoverEnabled: true
+                    			cursorShape: Qt.PointingHandCursor
+                    			acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    			onClicked: function(mouse) {
+						if (mouse.button === Qt.RightButton) {
+							root.toggleLauncherTab(1)
+						} else {
+							root.toggleLauncherTab(0)
 						}
 					}
 				}
 			}
-			// soft fade at both ends (solid bar only)
-			Rectangle {
-				visible: root.barOpacity === "opaque" && !root.barFloating
-				anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-				width: 28
-				gradient: Gradient {
-					orientation: Gradient.Horizontal
-					GradientStop { position: 0; color: root.barBg }
-					GradientStop { position: 1; color: Qt.rgba(root.barBg.r, root.barBg.g, root.barBg.b, 0) }
-				}
-			}
-			Rectangle {
-				visible: root.barOpacity === "opaque" && !root.barFloating
-				anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-				width: 28
-				gradient: Gradient {
-					orientation: Gradient.Horizontal
-					GradientStop { position: 0; color: Qt.rgba(root.barBg.r, root.barBg.g, root.barBg.b, 0) }
-					GradientStop { position: 1; color: root.barBg }
-				}
+			Notch {
+			  natWidth: clockRow.implicitWidth + (bar.segmented ? 2 * bar.pad : bar.pad)
+			 vert: Component {
+				 Column {
+					 spacing: 0
+					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "hh"); color: root.walColor5; font.pixelSize: 15; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
+					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "mm"); color: root.walColor5; font.pixelSize: 15; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
+					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "AP"); color: Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, 0.7); font.pixelSize: 9; font.family: "JetBrainsMono Nerd Font" }
+					 Item { width: 1; height: 4 }
+					 Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 16; height: 1; color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.35) }
+					 Item { width: 1; height: 4 }
+					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "d"); color: root.walForeground; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
+					 Text { anchors.horizontalCenter: parent.horizontalCenter; text: Qt.formatDateTime(bar.nowTime, "MMM"); color: Qt.rgba(root.walForeground.r, root.walForeground.g, root.walForeground.b, 0.7); font.pixelSize: 9; font.family: "JetBrainsMono Nerd Font" }
+				 }
+			 }
+			  hovered: clockMA.containsMouse
+			  tooltip: Qt.formatDateTime(new Date(), "dddd, MMMM d, yyyy")
+			  Item {
+			      anchors.fill: parent
+			      Row {
+			          id: clockRow
+			          anchors.centerIn: parent
+			          spacing: 8
+			          Text {
+			              id: clockLabel
+			              anchors.verticalCenter: parent.verticalCenter
+			              text: Qt.formatDateTime(new Date(), "hh:mm AP")
+			              color: root.walColor5
+			              font.pixelSize: 11
+			              font.bold: true
+			              font.family: "JetBrainsMono Nerd Font"
+			          }
+			          Rectangle {
+			              width: 1
+			              height: 14
+			              anchors.verticalCenter: parent.verticalCenter
+			              color: Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.3)
+			          }
+			          Text {
+			              id: dateLabel
+			              anchors.verticalCenter: parent.verticalCenter
+			              text: Qt.formatDateTime(new Date(), "MMM d, ddd")
+			              color: root.walColor5
+						font.pixelSize: 11
+						font.bold: true
+						font.family: "JetBrainsMono Nerd Font"
+			          }
+			      }
+			  }
+			  MouseArea {
+			      id: clockMA
+			      anchors.fill: parent
+			      hoverEnabled: true
+			      cursorShape: Qt.PointingHandCursor
+			      acceptedButtons: Qt.LeftButton | Qt.RightButton
+			      onClicked: function(mouse) {
+			          if (mouse.button === Qt.RightButton) {
+			              root.toggleClockPanel()
+			          } else {
+			              root.toggleCalendar()
+			          }
+			      }
+			  }
+			  Timer {
+			      interval: 1000
+			      running: true
+			      repeat: true
+			      triggeredOnStart: true
+			      onTriggered: {
+			          clockLabel.text = Qt.formatDateTime(new Date(), "hh:mm AP")
+			          dateLabel.text  = Qt.formatDateTime(new Date(), "MMM d, ddd")
+			      }
+			  }
 			}
 		}
 
-
-		
 		Grid {
 			id: rightSection
-			x: bar.vertical ? (parent.width - width) / 2 : parent.width - width - (bar.style === "floating" ? 14 : 8)
-			y: bar.vertical ? parent.height - height - 8 : (parent.height - height) / 2
+			x: bar.vertical ? (parent.width - width) / 2 : parent.width - width - bar.endInset
+			y: bar.vertical ? parent.height - height - bar.endInset : (parent.height - height) / 2
 			columns: bar.vertical ? 1 : 999
 			flow: bar.vertical ? Grid.TopToBottom : Grid.LeftToRight
 			horizontalItemAlignment: Grid.AlignHCenter
@@ -1941,195 +2087,46 @@ Notch {
 			transformOrigin: bar.vertical ? Item.Bottom : Item.Right
 			spacing: bar.secGap
 			Notch {
-				natWidth: batteryRow.width + bar.pad
+				natWidth: batteryIcon.width + bar.pad
 				vert: Component {
-					Column {
-						spacing: 1
-						readonly property color tint: bar.batteryClass === "charging" ? root.walColor2
-							: bar.batteryClass === "critical" ? root.walColor1
-							: bar.batteryClass === "warning" ? root.walColor4 : root.walColor13
-						Text {
-							anchors.horizontalCenter: parent.horizontalCenter
-							text: bar.batteryCharging ? "󰂄"
-								: ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"][Math.max(0, Math.min(9, Math.floor(bar.batteryPercent / 10.01)))]
-							color: parent.tint
-							font.pixelSize: 15
-							font.family: "JetBrainsMono Nerd Font"
-						}
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: bar.batteryPercent; color: parent.tint; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					}
+					BatteryIcon { extraScale: 0.8 }
 				}
 				hovered: batteryMA.containsMouse
 				tooltip: {
 					var t = bar.batteryPercent + "%"
 					if (bar.batteryCharging) t += " (Charging)"
 					if (bar.batteryTime) t += " - " + bar.batteryTime
-					t += " · click: screen time"
+					t += " · click: screen time · right-click: headphone"
 
 					return t
 				}
-				Item {
-					anchors.fill: parent
-					Row {
-						id: batteryRow
-						anchors.centerIn: parent
-						spacing: 8
-						Item {
-							width: 20
-							height: 12
-							anchors.verticalCenter: parent.verticalCenter
-							Rectangle {
-								id: batteryBody
-                        					anchors.left: parent.left
-                        					anchors.verticalCenter: parent.verticalCenter
-                       						width: 16
-                        					height: 10
-                        					radius: 3
-    								color: "transparent"
-                        					border.width: bar.batteryPercent >= 100 ? 0 : 1.5
-                        					border.color: {
-									if (bar.batteryClass === "charging") return root.walColor2
-									if (bar.batteryClass === "critical") return root.walColor1
-                                					if (bar.batteryClass === "warning") return root.walColor4
-                                					return root.walColor13
-								}
-								antialiasing: true
-								Behavior on border.color { 
-									ColorAnimation { 
-										duration: 400; 
-										easing.type: Easing.OutCubic 
-									} 
-								}
-								Rectangle {
-									id: batteryFill
-                                					anchors.left: parent.left
-                                					anchors.leftMargin: bar.batteryPercent >= 100 ? 0 : 2
-                                					anchors.verticalCenter: parent.verticalCenter
-                                					width: {
-										if (bar.batteryPercent >= 100) return parent.width
-										var base = Math.max(0, (parent.width - 5) * bar.batteryPercent / 100)
-										if (bar.batteryCharging) {
-											var extra = (parent.width - 5 - base) * bar.chargingFillAnim * 0.3
-											return base + extra
-										}
-										return base
-									}
-									height: bar.batteryPercent >= 100 ? parent.height : parent.height - 4
-									radius: bar.batteryPercent >= 100 ? 3 : 1.5
-									color: {
-										if (bar.batteryClass === "charging") return root.walColor2
-                                        					if (bar.batteryClass === "critical") return root.walColor1
-                                        					if (bar.batteryClass === "warning") return root.walColor4
-                                        					return root.walColor13
-									}
-									antialiasing: true
-									Behavior on width { 
-										NumberAnimation { 
-											duration: bar.batteryCharging ? 50 : 600; 
-											easing.type: Easing.OutCubic 
-										} 
-									}
-									Behavior on color { 
-										ColorAnimation { 
-											duration: 400; 
-											easing.type: Easing.OutCubic 
-										} 
-									}
-								}
-							}
-							Rectangle {
-								anchors.left: batteryBody.right
-								anchors.leftMargin: 1
-								anchors.verticalCenter: parent.verticalCenter
-								width: 2
-								height: 5
-								radius: 1
-								color: batteryFill.color
-								visible: bar.batteryPercent < 100
-								antialiasing: true
-								Behavior on color { 
-									ColorAnimation { 
-										duration: 400; 
-										easing.type: Easing.OutCubic 
-									}
-								}
-							}
-							Text {
-								anchors.centerIn: batteryBody
-                                				text: "󱐋"
-                                				color: root.walBackground
-                                				font.pixelSize: 7
-                                				font.family: "JetBrainsMono Nerd Font"
-                               					visible: bar.batteryCharging && bar.batteryPercent < 100
-                                				opacity: bar.chargingPulse
-							}
-							Text {
-								anchors.centerIn: batteryBody
-								text: "󰄬"
-								color: root.walBackground
-								font.pixelSize: 8
-								font.family: "JetBrainsMono Nerd Font"
-								visible: bar.batteryPercent >= 100
-							}
-						}
-						Text {
-							anchors.verticalCenter: parent.verticalCenter
-                            				text: bar.batteryPercent + "%"
-                            				color: batteryFill.color
-                            				font.pixelSize: 11
-                            				font.bold: true
-                            				font.family: "JetBrainsMono Nerd Font"
-                            				Behavior on color {
-								ColorAnimation { 
-									duration: 400; 
-									easing.type: Easing.OutCubic 
-								} 
-							}
-						}
-					}
+				BatteryIcon {
+					id: batteryIcon
+					anchors.centerIn: parent
 				}
 				MouseArea {
 					id: batteryMA
 					anchors.fill: parent
 					hoverEnabled: true
 					cursorShape: Qt.PointingHandCursor
-					onClicked: root.toggleScreenTime()
+					acceptedButtons: Qt.LeftButton | Qt.RightButton
+					onClicked: function(mouse) {
+						root.i3PopCenter = bar.anchorOf(batteryMA)
+						if (mouse.button === Qt.RightButton) root.toggleHeadphonePanel()
+						else root.toggleScreenTime()
+					}
 				}
 			}
 			Notch {
-				natWidth: volumeLabel.implicitWidth + bar.pad
+				natWidth: volumeDial.width + bar.pad
 				vert: Component {
-					Column {
-						spacing: 1
-						Text {
-							anchors.horizontalCenter: parent.horizontalCenter
-							text: bar.volumeMuted ? "󰝟" : (bar.volumePercent < 35 ? "󰕿" : bar.volumePercent < 70 ? "󰖀" : "󰕾")
-							color: bar.volumeMuted ? root.walColor8 : root.walColor5
-							font.pixelSize: 15
-							font.family: "JetBrainsMono Nerd Font"
-						}
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: bar.volumeMuted ? "–" : bar.volumePercent; color: bar.volumeMuted ? root.walColor8 : root.walColor5; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					}
+					VolumeDial {}
 				}
 				hovered: volumeMA.containsMouse
 				tooltip: (bar.volumeMuted ? "Muted" : (bar.volumePercent + "%")) + (root.eqEnabled ? " · EQ " + root.eqPreset : "") + " · right-click: equalizer"
-				Item {
-					anchors.fill: parent
-					Text {
-						id: volumeLabel
-                        			anchors.centerIn: parent
-                        			text: bar.volumeStr
-                        			color: bar.volumeMuted ? root.walColor8 : root.walColor5
-                        			font.pixelSize: 11
-                        			font.bold: true
-                        			font.family: "JetBrainsMono Nerd Font"
-						Behavior on color { 
-							ColorAnimation { 
-								duration: 200; 
-								easing.type: Easing.OutCubic 
-							} 
-						}
-					}
+				VolumeDial {
+					id: volumeDial
+					anchors.centerIn: parent
 				}
 				MouseArea {
 					id: volumeMA
@@ -2151,7 +2148,7 @@ Notch {
 				natWidth: networkRow.width + bar.pad
 				vert: Component {
 					Column {
-						spacing: 4
+						spacing: 1
 						Text {
 							anchors.horizontalCenter: parent.horizontalCenter
 							text: root.ethConnected ? "󰈀" : !bar.wifiConnected ? "󰤭" : bar.wifiStrength > 75 ? "󰤨" : bar.wifiStrength > 50 ? "󰤥" : bar.wifiStrength > 25 ? "󰤢" : "󰤟"
@@ -2173,7 +2170,7 @@ Notch {
 					var t = ""
 					if (bar.wifiConnected) t += bar.wifiSSID + " (" + bar.wifiStrength + "%)"
 					else t += "Not connected"
-					t += "\nBluetooth: " + (bar.btConnected ? "Connected" : "Off")
+					t += "\nBluetooth: " + (bar.btConnected ? bar.btDevices : "Off")
 					return t
 				}
 				Item {
@@ -2240,63 +2237,25 @@ Notch {
 					}
 				}
 			}
-			Notch {   // live internet speed (netmon)
-				id: netStatNotch
-				visible: bar.style !== "minimal"
-				natWidth: visible ? netStatNotchRow.width + Math.round(bar.pad * 0.6) : 0
-				readonly property var nl: root.netLive || ({})
-				readonly property bool ok: nl.ts !== undefined && (Date.now() / 1000 - nl.ts) < 10
-				vert: Component {
-					Column {
-						spacing: 1
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰛳"; color: netStatNotch.ok ? root.walColor2 : root.walColor8; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "↓" + root.fmtRate(netStatNotch.nl.down); color: netStatNotch.ok ? root.walForeground : root.walColor8; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					}
-				}
-				hovered: netStatNotchMA.containsMouse
-				tooltip: netStatNotch.ok ? "↓ " + root.fmtRate(netStatNotch.nl.down) + "/s  ↑ " + root.fmtRate(netStatNotch.nl.up) + "/s · click: per-app / per-site" : "netmon not running"
-				Item {
-					anchors.fill: parent
-					Row {
-						id: netStatNotchRow
-						anchors.centerIn: parent
-						spacing: 3
-						Text { anchors.verticalCenter: parent.verticalCenter; text: "󰛳"; color: netStatNotch.ok ? root.walColor2 : root.walColor8; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-						Text { anchors.verticalCenter: parent.verticalCenter; text: "↓" + root.fmtRate(netStatNotch.nl.down); color: netStatNotch.ok ? root.walForeground : root.walColor8; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font"
-							width: Math.max(implicitWidth, 34); horizontalAlignment: Text.AlignLeft }   // fixed min width → bar doesn't jiggle as numbers change
-					}
-				}
-				MouseArea {
-					id: netStatNotchMA
-					anchors.fill: parent
-					hoverEnabled: true
-					cursorShape: Qt.PointingHandCursor
-					onClicked: { root.i3PopCenter = bar.anchorOf(netStatNotch); root.toggleNetPanel() }
-				}
-			}
 			Notch {   // CPU % — colour = temperature
 				id: cpuStatNotch
 				visible: bar.style !== "minimal"
-				natWidth: visible ? cpuStatNotchRow.width + Math.round(bar.pad * 0.6) : 0
+				natWidth: visible ? cpuIcon.implicitWidth + Math.round(bar.pad * 0.6) : 0
 				readonly property color tint: bar.cpuTemp >= 85 ? root.walColor1 : bar.cpuTemp >= 72 ? root.walColor4 : root.walColor13
 				vert: Component {
-					Column {
-						spacing: 1
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰻠"; color: cpuStatNotch.tint; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: bar.cpuPct + ""; color: cpuStatNotch.tint; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					}
+					Text { text: "󰻠"; color: cpuStatNotch.tint; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
 				}
 				hovered: cpuStatNotchMA.containsMouse
 				tooltip: "CPU " + bar.cpuPct + "% · " + bar.cpuTemp + "°C · click: system meter"
 				Item {
 					anchors.fill: parent
-					Row {
-						id: cpuStatNotchRow
+					Text {
+						id: cpuIcon
 						anchors.centerIn: parent
-						spacing: 3
-						Text { anchors.verticalCenter: parent.verticalCenter; text: "󰻠"; color: cpuStatNotch.tint; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-						Text { anchors.verticalCenter: parent.verticalCenter; text: bar.cpuPct + "%"; color: cpuStatNotch.tint; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font"
-							width: Math.max(implicitWidth, 22); horizontalAlignment: Text.AlignLeft }   // fixed min width → bar doesn't jiggle as numbers change
+						text: "󰻠"
+						color: cpuStatNotch.tint
+						font.pixelSize: 14
+						font.family: "JetBrainsMono Nerd Font"
 					}
 				}
 				MouseArea {
@@ -2310,25 +2269,21 @@ Notch {
 			Notch {   // memory used
 				id: memStatNotch
 				visible: bar.style !== "minimal"
-				natWidth: visible ? memStatNotchRow.width + Math.round(bar.pad * 0.6) : 0
+				natWidth: visible ? memIcon.implicitWidth + Math.round(bar.pad * 0.6) : 0
 				vert: Component {
-					Column {
-						spacing: 1
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰍛"; color: root.walColor5; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
-						Text { anchors.horizontalCenter: parent.horizontalCenter; text: i3Layout.mem.replace("%", ""); color: root.walColor5; font.pixelSize: 9; font.bold: true; font.family: "JetBrainsMono Nerd Font" }
-					}
+					Text { text: "󰍛"; color: root.walColor5; font.pixelSize: 14; font.family: "JetBrainsMono Nerd Font" }
 				}
 				hovered: memStatNotchMA.containsMouse
 				tooltip: "Memory " + i3Layout.mem + " · Disk " + i3Layout.disk + " · click: memory · right-click: drives"
 				Item {
 					anchors.fill: parent
-					Row {
-						id: memStatNotchRow
+					Text {
+						id: memIcon
 						anchors.centerIn: parent
-						spacing: 3
-						Text { anchors.verticalCenter: parent.verticalCenter; text: "󰍛"; color: root.walColor5; font.pixelSize: 12; font.family: "JetBrainsMono Nerd Font" }
-						Text { anchors.verticalCenter: parent.verticalCenter; text: i3Layout.mem; color: root.walColor5; font.pixelSize: 11; font.bold: true; font.family: "JetBrainsMono Nerd Font"
-							width: Math.max(implicitWidth, 22); horizontalAlignment: Text.AlignLeft }   // fixed min width → bar doesn't jiggle as numbers change
+						text: "󰍛"
+						color: root.walColor5
+						font.pixelSize: 14
+						font.family: "JetBrainsMono Nerd Font"
 					}
 				}
 				MouseArea {
@@ -2346,7 +2301,7 @@ Notch {
 			Notch {
 				id: trayNotch
 				visible: trayRow.implicitWidth > 0
-				natWidth: visible ? trayRow.implicitWidth + bar.pad : 0
+				natWidth: visible ? trayRow.implicitWidth + (bar.vertical ? 0 : bar.pad) : 0
 				hovered: false
 				Behavior on natWidth {
 					NumberAnimation {
@@ -2407,7 +2362,7 @@ Notch {
 					Row {
 						id: trayRow
 						anchors.centerIn: parent
-						spacing: 6
+						spacing: 2
 
 						Repeater {
 							model: trayNotch.stableTrayItems
@@ -2415,8 +2370,8 @@ Notch {
 							delegate: Item {
 								id: trayDelegate
 								required property SystemTrayItem modelData
-								width: 20
-								height: 20
+								width: 18
+								height: 18
 								anchors.verticalCenter: parent ? parent.verticalCenter : undefined
 
 								property string iconSrc: {
@@ -2504,7 +2459,7 @@ Notch {
 						spacing: 1
 						Text {
 							anchors.horizontalCenter: parent.horizontalCenter
-							text: ""
+							text: ""
 							color: root.pomoActive || root.pomoVisible ? root.pomoColor : root.walColor13
 							font.pixelSize: 14
 							font.family: "JetBrainsMono Nerd Font"
@@ -2596,7 +2551,7 @@ Notch {
 				natWidth: jarvisRow.implicitWidth + bar.pad
 				vert: Component {
 					Column {
-						spacing: 2
+						spacing: 1
 						Text {
 							anchors.horizontalCenter: parent.horizontalCenter
 							text: "󰚩"
@@ -2735,7 +2690,7 @@ Notch {
 				}
 			}
 			Notch {
-				natWidth: bar.iconW
+				natWidth: bar.iconBtnW
 				hovered: stickyMA.containsMouse
 				tooltip: root.notesVisible ? "Hide sticky notes" : "Sticky notes"
 				Item {
@@ -2757,7 +2712,7 @@ Notch {
 				}
 			}
 			Notch {
-				natWidth: bar.iconW
+				natWidth: bar.iconBtnW
       				hovered: clipMA.containsMouse
       				tooltip: "Clipboard · right-click: system"
 				Item {
@@ -2787,7 +2742,7 @@ Notch {
 				}
 			}
 		Notch {
-			natWidth: bar.iconW
+			natWidth: bar.iconBtnW
 			hovered: barMenuMA.containsMouse
 			tooltip: "Bar & theme  ·  right-click: next theme"
 			Item {
@@ -2808,12 +2763,15 @@ Notch {
 				acceptedButtons: Qt.LeftButton | Qt.RightButton
 				onClicked: function(mouse) {
 					if (mouse.button === Qt.RightButton) root.nextTheme()
-					else root.barMenuVisible = !root.barMenuVisible
+					else {
+						root.i3PopCenter = bar.anchorOf(barMenuMA)   // open the menu beside this icon
+						root.barMenuVisible = !root.barMenuVisible
+					}
 				}
 			}
 		}
 		Notch {
-			natWidth: bar.iconW
+			natWidth: bar.iconBtnW
 			hovered: dashMA.containsMouse
 			tooltip: "Dashboard"
 			Item {

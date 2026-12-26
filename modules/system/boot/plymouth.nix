@@ -15,5 +15,4 @@
     "udev.log_priority=3"
   ];
   boot.consoleLogLevel = 0;
-  boot.initrd.verbose = false;
 }

@@ -31,7 +31,7 @@ PanelWindow {
 	Connections {
 		target: root
 		function onWifiVisibleChanged() {
-			if (root.wifiVisible) { wp.popC = root.i3PopCenter ?? -1; wp.view = "main"; wp.refresh(false); wpFocus.start() }
+			if (root.wifiVisible) { wp.popC = root.popAnchor() ?? -1; wp.view = "main"; wp.refresh(false); wpFocus.start() }
 			else { wp.pwFor = ""; wp.share = null; wp.hiddenOpen = false }
 		}
 	}

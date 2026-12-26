@@ -25,7 +25,7 @@ PanelWindow {
 		right: root.barVertical && root.barPosition === "right" ? (root.memPanelVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : (typeof root.popRightAt === "function" ? root.popRightAt(popC, implicitWidth, screen) : root.popRight(implicitWidth, screen)) + root.barInsetRight
 	}
 	property real popC: -1
-	Connections { target: root; function onMemPanelVisibleChanged() { if (root.memPanelVisible) { mp.popC = root.i3PopCenter ?? -1; mp.armed = ""; mp.refresh() } } }
+	Connections { target: root; function onMemPanelVisibleChanged() { if (root.memPanelVisible) { mp.popC = root.popAnchor() ?? -1; mp.armed = ""; mp.refresh() } } }
 	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	implicitWidth: 340

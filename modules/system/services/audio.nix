@@ -4,7 +4,6 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
   };
 
   services.pipewire.wireplumber.extraConfig."99-bluetooth-default" = {

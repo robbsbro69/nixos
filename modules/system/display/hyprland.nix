@@ -22,6 +22,9 @@
   programs.gpu-screen-recorder.enable = true;
   programs.nix-ld.libraries = [
     config.hardware.nvidia.package
+    pkgs.fontconfig
+    pkgs.freetype
+    pkgs.expat
   ];
   virtualisation.virtualbox.host = {
     enable = true;

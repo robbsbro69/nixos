@@ -5,6 +5,7 @@
 **/opencode/auth.json
 **/opencode/*.key
 /result
+/result-kernel-vm
 commit.txt
 config/vesktop/*
 !config/vesktop/themes/

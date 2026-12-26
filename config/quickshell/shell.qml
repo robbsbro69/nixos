@@ -65,16 +65,34 @@ ShellRoot {
 	property string themeName: "mocha"         // see themeList; saved in state/theme-name
 	readonly property var pal: (palettes[themeName] || palettes.mocha)[lightMode ? "light" : "dark"]
 	Binding { target: UIState; property: "pal"; value: root.pal }
+	Binding { target: UIState; property: "accents"; value: root.accents }
+	// primary (a) / secondary (b) accent per theme, as palette keys so each theme
+	// resolves against its own palette (not the active one)
+	readonly property var themeAccents: ({
+		mocha:      ["pink",  "pink"],    // pink / pink
+		rosepine:   ["mauve", "pink"],    // iris / rose
+		nord:       ["pink",  "teal"],    // frost / frost-teal
+		dracula:    ["mauve", "pink"],    // purple / pink
+		gruvbox:    ["pink",  "mauve"],   // orange / yellow
+		tokyonight: ["pink",  "pink"],    // blue / blue
+		mono:       ["pink",  "mauve"]
+	})
+	function accentPair(k) {
+		var p = (palettes[k] || palettes.mocha)[lightMode ? "light" : "dark"]
+		var pair = themeAccents[k] || themeAccents.mocha
+		return { a: p[pair[0]], b: p[pair[1]] }
+	}
+	readonly property var accents: accentPair(themeName)
 	readonly property color walBackground: pal.bg
 	readonly property color walForeground: pal.fg
 	readonly property color walColor1:  pal.red      // critical/urgent
 	readonly property color walColor2:  pal.green    // success/connected
 	readonly property color walColor4:  pal.yellow   // warning
-	readonly property color walColor5:  pal.pink     // primary accent
+	readonly property color walColor5:  accents.a     // primary accent
 	readonly property color walColor6:  pal.teal
 	readonly property color walColor8:  pal.dim      // dim/overlay
 	readonly property color walColor12: pal.blue
-	readonly property color walColor13: themeName === "mocha" ? pal.pink : pal.mauve    // secondary accent
+	readonly property color walColor13: accents.b    // secondary accent
 	readonly property color walPeach:   pal.peach
 	readonly property color barColor:   pal.bar
 	// Inset cards / hover tints that read correctly on both dark and light panels
@@ -89,8 +107,15 @@ ShellRoot {
 		if (barVertical) { if (notchHoverY >= 0) i3PopCenter = notchHoverY }
 		else if (notchHoverX >= 0) i3PopCenter = notchHoverX
 	}
+	// current anchor for a panel opening now; hover is already up to date before the click,
+	// so read it directly instead of racing _popSnap's visible-changed handler
+	function popAnchor() {
+		if (barStyle === "i3") return i3PopCenter
+		return barVertical ? notchHoverY : notchHoverX
+	}
 	Connections {   // popalign4
 		target: root
+		function onBarMenuVisibleChanged() { root._popSnap(root.barMenuVisible) }
 		function onBtVisibleChanged() { root._popSnap(root.btVisible) }
 		function onCalendarVisibleChanged() { root._popSnap(root.calendarVisible) }
 		function onClipboardVisibleChanged() { root._popSnap(root.clipboardVisible) }
@@ -98,6 +123,7 @@ ShellRoot {
 		function onDashboardVisibleChanged() { root._popSnap(root.dashboardVisible) }
 		function onDiskPanelVisibleChanged() { root._popSnap(root.diskPanelVisible) }
 		function onEqVisibleChanged() { root._popSnap(root.eqVisible) }
+		function onHeadphonePanelVisibleChanged() { root._popSnap(root.headphonePanelVisible) }
 		function onJarvisTimelineVisibleChanged() { root._popSnap(root.jarvisTimelineVisible) }
 		function onJarvisVisibleChanged() { root._popSnap(root.jarvisVisible) }
 		function onMemPanelVisibleChanged() { root._popSnap(root.memPanelVisible) }
@@ -128,6 +154,13 @@ ShellRoot {
 		if (!barVertical || i3PopCenter < 0) return gap
 		return Math.max(gap, Math.min(sh - h - gap - barInsetBottom, i3PopCenter - h / 2))
 	}
+	// like popTop, but for an explicit anchor (e.g. the music notch)
+	function popTopAt(c, h, scr) {
+		var sh = scr ? scr.height : 1080
+		var gap = 8 + barInsetTop
+		if (!barVertical || c < 0) return gap
+		return Math.round(Math.max(gap, Math.min(sh - h - gap - barInsetBottom, c - h / 2)))
+	}
 	// left/right margin for a panel that opens beside a side bar
 	function sideOpenX() { return (barPosition === "left" ? barInsetLeft : barInsetRight) + 8 }
 	function sideClosedX(w) { return -(w + 20) }
@@ -153,6 +186,7 @@ ShellRoot {
 	readonly property bool barVertical: barPosition === "left" || barPosition === "right"
 	readonly property int barThicknessBase: barStyle === "xp" ? 31 : barStyle === "i3" ? 22 : barStyle === "minimal" ? 24 : 28
 	property bool barFloating: false          // floating: rounded bar with space around it
+	property bool barSeparate: true           // default style: separate pills (true) or one single bar (false)
 	readonly property int barThickness: barThicknessBase + (barFloating ? 8 : 0)
 	// background per style (default keeps barColor)
 	readonly property color barBgBase: barStyle === "islands" || barStyle === "floating" ? "transparent" : barStyle === "i3" ? "#000000" : barStyle === "xp" ? "transparent" : barStyle === "minimal" ? pal.bg : barColor
@@ -160,6 +194,7 @@ ShellRoot {
 		|| calendarVisible || notifCenterVisible || clipboardVisible || clockPanelVisible
 		|| recordMenuVisible || pomoVisible || eqVisible || screenTimeVisible
 		|| jarvisVisible || jarvisTimelineVisible || barMenuVisible || diskPanelVisible || memPanelVisible || netPanelVisible
+		|| headphonePanelVisible
 	// pomo-zen: a running focus session hides the bar (edge-peek still works)
 	property bool pomoZenEnabled: true
 	readonly property bool pomoZen: pomoZenEnabled && pomoRunning && pomoPhase === "focus"
@@ -324,24 +359,21 @@ ShellRoot {
 	function toggleBar() { setBarMode(barMode === "hidden" ? "shown" : "hidden") }
 	function barPeekNow() { if (barMode !== "shown" || (pomoZen && pomoZenHideBar)) { barPeek = true; barHideTimer.stop() } }
 	function barLeave() { if (barMode !== "shown" || (pomoZen && pomoZenHideBar)) barHideTimer.restart() }
-	property string barOpacity: "opaque"       // opaque | transparent | blur
-	readonly property real barAlpha: barOpacity === "transparent" ? 0.55 : (barOpacity === "blur" ? 0.62 : 1)
+	property string barOpacity: "opaque"       // opaque | transparent
+	readonly property real barAlpha: barOpacity === "transparent" ? 0.55 : 1
 	readonly property color barBg: Qt.rgba(barBgBase.r, barBgBase.g, barBgBase.b, barBgBase.a * barAlpha)
-	readonly property string barBlurScript: homePath + "/.config/scripts/bar-blur.sh"
-	property real barBlurAt: 0
-	function applyBarBlur() {
-		barBlurAt = Date.now()
-		Quickshell.execDetached([barBlurScript, barOpacity === "blur" ? "on" : "off"])
-	}
-	onBarOpacityChanged: applyBarBlur()
 	function setBarOpacity(o) {
-		if (["opaque", "transparent", "blur"].indexOf(o) < 0) return
+		if (["opaque", "transparent"].indexOf(o) < 0) return
 		barOpacity = o
 		saveBar()
 	}
-	function saveBar() { saveState("bar", barPosition + " " + barMode + " " + barStyle + " " + barOpacity + " " + (barFloating ? "float" : "attached")) }
+	function saveBar() { saveState("bar", barPosition + " " + barMode + " " + barStyle + " " + barOpacity + " " + (barFloating ? "float" : "attached") + " " + (barSeparate ? "separate" : "single")) }
 	function setBarFloating(f) {
 		barFloating = f
+		saveBar()
+	}
+	function setBarSeparate(s) {
+		barSeparate = s
 		saveBar()
 	}
 	onBarStyleChanged: if (["default", "i3"].indexOf(barStyle) < 0) barStyle = "default"
@@ -370,6 +402,7 @@ ShellRoot {
 	property bool clockPanelVisible: false
 	property bool notesVisible: false
 	property real musicAnchorX: -1          // screen x of the bar's music component (centre)
+	property real musicAnchorY: -1          // screen y of the bar's music component (centre, side bars)
 	property bool recordMenuVisible: false
 	property bool nightLight: false
 	property bool recording: false
@@ -395,6 +428,7 @@ ShellRoot {
 	property bool diskPanelVisible: false
 	property bool memPanelVisible: false
 	property bool netPanelVisible: false
+	property bool headphonePanelVisible: false
 	property var netLive: ({})          // /run/netmon/live.json (netmon service): live + today per app / site
 	readonly property string themeScript: homePath + "/.config/scripts/theme.sh"
 
@@ -419,6 +453,7 @@ ShellRoot {
 	property bool stLoaded: false
 	property real stLastTick: Date.now()
 	readonly property bool stIdle: stIdleLoader.item ? stIdleLoader.item.isIdle : false
+	property bool stLocked: false
 
 	// ── v7: Jarvis (Pi) ──
 	property bool jarvisVisible: false
@@ -481,7 +516,7 @@ ShellRoot {
 	}
 	readonly property var iconAliases: ({
 		"spotify": "spotify-client", "thunar": "org.xfce.thunar", "zen": "zen-browser",
-		"zen-beta": "zen-browser", "org.telegram.desktop": "telegram", "code": "vscode",
+		"zen-beta": "zen-browser", "org.telegram.desktop": "telegram",
 		"brave-browser": "brave-browser", "obsidian": "obsidian", "kitty": "kitty"
 	})
 	signal pomoExploded()
@@ -513,9 +548,10 @@ ShellRoot {
 		{ cmd: "files",   aliases: ["f"],        desc: "Find and open a file",      arg: "<name>" },
 		{ cmd: "windows", aliases: ["win"],      desc: "Switch to an open window",  arg: "<title>" },
 		{ cmd: "web",     aliases: ["search"],   desc: "Search the web or open a URL", arg: "<query>" },
+		{ cmd: "nepali",  aliases: ["ne"],       desc: "Romanized Nepali → Devanagari", arg: "<text>" },
 		{ cmd: "help",    aliases: ["h"],        desc: "List all commands",         arg: "" }
 	]
-	property string launcherMode: "apps"        // apps|command|url|nix|calc|files|windows|web
+	property string launcherMode: "apps"        // apps|command|url|nix|calc|files|windows|web|nepali
 	property string launcherQuery: ""
 	property string launcherCommand: ""
 	property var nixResults: []
@@ -526,6 +562,9 @@ ShellRoot {
 	property string webURL: ""
 	property bool nixSearching: false
 	property bool fileSearching: false
+	property string nepaliResult: ""
+	property string nepaliInput: ""
+	property bool nepaliBusy: false
 
 	signal launcherTextRequested(string text)
 
@@ -537,6 +576,7 @@ ShellRoot {
 			case "windows": return "󰖲"
 			case "web":     return "󰖟"
 			case "url":     return "󰖟"
+			case "nepali":  return "󰗊"
 			case "command": return "󰘳"
 			default:        return "󰍉"
 		}
@@ -549,6 +589,7 @@ ShellRoot {
 			case "windows": return "Switch to a window…"
 			case "web":     return "Search the web or paste a URL…"
 			case "url":     return "Press ↵ to open this URL"
+			case "nepali":  return "Romanized Nepali → Devanagari (e.g. huncha)"
 			case "command": return "Type a command — / to list all"
 			default:        return "Search apps…   (type / for commands)"
 		}
@@ -556,6 +597,7 @@ ShellRoot {
 	readonly property string launcherActionHint: {
 		switch (launcherMode) {
 			case "calc":    return "↵ copy"
+			case "nepali":  return "↵ copy"
 			case "files":   return "↵ open"
 			case "windows": return "↵ focus"
 			case "web":
@@ -572,6 +614,7 @@ ShellRoot {
 			case "files":   return fileSearching ? "Searching files…" : "No files found"
 			case "windows": return "No windows match"
 			case "calc":    return calcExpr.length ? "Invalid expression" : "Type an expression, e.g. 2*(3+4)"
+			case "nepali":  return nepaliBusy ? "Converting…" : (nepaliInput.length ? "Couldn't convert — showing the input" : "Type romanized Nepali, e.g. huncha")
 			case "web":     return "Type a search query"
 			default:        return "No apps found"
 		}
@@ -594,6 +637,10 @@ ShellRoot {
 		if (launcherMode === "calc") {
 			if (calcResult === "") return []
 			return [{ kind: "calc", name: "= " + calcResult, sub: calcExpr, icon: "accessories-calculator", copy: calcResult }]
+		}
+		if (launcherMode === "nepali") {
+			if (nepaliResult === "") return []
+			return [{ kind: "nepali", name: nepaliResult, sub: nepaliInput, icon: "accessories-dictionary", copy: nepaliResult, font: "Noto Sans Devanagari" }]
 		}
 		if (launcherMode === "web" || launcherMode === "url") {
 			if (webURL === "") return []
@@ -698,6 +745,7 @@ ShellRoot {
 	property var btAvailableDevices: []
 	property bool btScanning: false
 	property string btConnectingMAC: ""
+	property var btErrors: ({})   // mac → short failure reason (cleared on success / reopen)
 
 	// ── Gif / state ───────────────────────────────────────────────────────
 	property int savedGifIndex: 0
@@ -729,14 +777,14 @@ ShellRoot {
 	}
 	function toggleBluetooth() {
 		btVisible = !btVisible
-		if (btVisible) { wifiVisible = false; dashboardVisible = false; refreshBluetooth() }
+		if (btVisible) { wifiVisible = false; dashboardVisible = false; root.btErrors = ({}); refreshBluetooth() }
 	}
 	function closeAllPanels() {
 		dashboardVisible = false; musicVisible = false; launcherVisible = false
 		wifiVisible = false; btVisible = false; calendarVisible = false
 		notifCenterVisible = false; clockPanelVisible = false; clipboardVisible = false
 		recordMenuVisible = false; pomoVisible = false; overviewVisible = false
-		eqVisible = false; screenTimeVisible = false; jarvisVisible = false; jarvisTimelineVisible = false; barMenuVisible = false; diskPanelVisible = false; memPanelVisible = false; netPanelVisible = false
+		eqVisible = false; screenTimeVisible = false; jarvisVisible = false; jarvisTimelineVisible = false; barMenuVisible = false; diskPanelVisible = false; memPanelVisible = false; netPanelVisible = false; headphonePanelVisible = false
 	}
 	function toggleCalendar() {
 		calendarVisible = !calendarVisible
@@ -749,6 +797,7 @@ ShellRoot {
 	function toggleDiskPanel() { diskPanelVisible = !diskPanelVisible }
 	function toggleMemPanel()  { memPanelVisible = !memPanelVisible }
 	function toggleNetPanel()  { netPanelVisible = !netPanelVisible }
+	function toggleHeadphonePanel() { headphonePanelVisible = !headphonePanelVisible }
 	function fmtRate(b) {   // bytes/s → "1.2M" / "340K" / "0"
 		b = b || 0
 		if (b >= 1048576) return (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + "M"
@@ -850,7 +899,7 @@ ShellRoot {
 	// ── Equalizer ──
 	function eqArgs() { return eqGains.map(function(g) { return "" + g }) }
 	// only one popup at a time: opening any panel closes the others
-	readonly property var popupFlags: ["dashboardVisible", "musicVisible", "launcherVisible", "wifiVisible", "btVisible", "calendarVisible", "notifCenterVisible", "clipboardVisible", "clockPanelVisible", "recordMenuVisible", "pomoVisible", "eqVisible", "screenTimeVisible", "jarvisVisible", "jarvisTimelineVisible", "barMenuVisible", "notesVisible", "overviewVisible", "diskPanelVisible", "memPanelVisible", "netPanelVisible"]
+	readonly property var popupFlags: ["dashboardVisible", "musicVisible", "launcherVisible", "wifiVisible", "btVisible", "calendarVisible", "notifCenterVisible", "clipboardVisible", "clockPanelVisible", "recordMenuVisible", "pomoVisible", "eqVisible", "screenTimeVisible", "jarvisVisible", "jarvisTimelineVisible", "barMenuVisible", "notesVisible", "overviewVisible", "diskPanelVisible", "memPanelVisible", "netPanelVisible", "headphonePanelVisible"]
 	function _onlyOne(flag) {
 		if (!root[flag]) return
 		for (var i = 0; i < popupFlags.length; i++)
@@ -876,6 +925,7 @@ ShellRoot {
 		function onBarMenuVisibleChanged() { root._onlyOne("barMenuVisible") }
 		function onNotesVisibleChanged() { root._onlyOne("notesVisible") }
 		function onOverviewVisibleChanged() { root._onlyOne("overviewVisible") }
+		function onHeadphonePanelVisibleChanged() { root._onlyOne("headphonePanelVisible") }
 	}
 	Connections {
 		target: root
@@ -888,7 +938,7 @@ ShellRoot {
 	function closeSidePanels() {
 		dashboardVisible = false; wifiVisible = false; btVisible = false; recordMenuVisible = false
 		pomoVisible = false; clipboardVisible = false; notifCenterVisible = false
-		eqVisible = false; screenTimeVisible = false; jarvisVisible = false; jarvisTimelineVisible = false; barMenuVisible = false; diskPanelVisible = false; memPanelVisible = false; netPanelVisible = false
+		eqVisible = false; screenTimeVisible = false; jarvisVisible = false; jarvisTimelineVisible = false; barMenuVisible = false; diskPanelVisible = false; memPanelVisible = false; netPanelVisible = false; headphonePanelVisible = false
 	}
 	function toggleEq() {
 		var open = !eqVisible
@@ -954,7 +1004,7 @@ ShellRoot {
 			if (ln.length < 3) continue
 			var tag = ln.charAt(0), rest = ln.substring(2).trim()
 			var sp = rest.indexOf(" ")
-			if (tag === "L") locked = rest === "1"
+			if (tag === "L") { locked = rest === "1"; root.stLocked = locked }
 			else if (tag === "A") focused = rest
 			else if (tag === "W") visibleWs[rest] = true
 			else if (tag === "C" && sp > 0) clients.push({ ws: rest.substring(0, sp), cls: rest.substring(sp + 1) })
@@ -1172,10 +1222,14 @@ ShellRoot {
 	function jarvisScheduleSet(b, done) {
 		if (!b || b.id === undefined) return
 		jarvisPatch(function(d) {
-			(d.schedule || []).forEach(function(x) { if (x.id === b.id) x.done = done })
+			(d.schedule || []).forEach(function(x) { if (String(x.id) === String(b.id)) x.done = done })
 			if (b.kind === "task" && b.ref !== undefined)
 				(d.tasks || []).forEach(function(x) {
 					if (String(x.id) === String(b.ref)) { x.done = done; if (done) x.overdue = false }
+				})
+			if (b.kind === "todo" && b.ref !== undefined)
+				(d.todos || []).forEach(function(x) {
+					if (String(x.id) === String(b.ref)) x.done = done
 				})
 		})
 		jarvisRun([done ? "scheddone" : "schedundo", String(b.id)], (done ? "Done: " : "Reopened: ") + b.title)
@@ -1366,38 +1420,107 @@ ShellRoot {
 		root.btScanning = false; root.btConnectingMAC = ""
 		if (!btStatusProc.running) btStatusProc.running = true
 	}
+	function btSetPaired(list) {
+		var errs = {}
+		var seen = {}
+		for (var i = 0; i < list.length; i++) {
+			seen[list[i].mac] = true
+			if (list[i].connected) delete errs[list[i].mac]   // drop stale errors
+		}
+		for (var k in root.btErrors) {
+			if (seen[k]) errs[k] = root.btErrors[k]
+		}
+		root.btErrors = errs
+		// only swap the model when something changed — avoids ListView rebuild churn on every poll
+		var cur = root.btPairedDevices
+		var same = cur.length === list.length
+		if (same) {
+			for (var j = 0; j < list.length; j++) {
+				var a = cur[j], b = list[j]
+				if (!a || a.mac !== b.mac || a.name !== b.name || a.connected !== b.connected
+				    || a.battery !== b.battery || a.icon !== b.icon) { same = false; break }
+			}
+		}
+		if (!same) root.btPairedDevices = list
+	}
+	function btShortError(raw) {
+		var s = ("" + raw).replace(/\x1b\[[0-9;]*m/g, "")
+		if (/create-socket/i.test(s)) return "Refused — switch device to BT"
+		if (/Host is down|page.?timeout|br-connection-page-timeout|Connection reset/i.test(s))
+			return "Unreachable — turn device on"
+		if (/not available|No such device/i.test(s)) return "Not found — put device in pair mode"
+		if (/Authentication|auth.?fail/i.test(s)) return "Auth failed — re-pair"
+		if (/No default controller|adapter-not-powered|No Bluetooth/i.test(s))
+			return "Adapter problem"
+		if (/InProgress|already in progress/i.test(s)) return ""
+		if (/Failed|Error/i.test(s)) return "Connect failed"
+		return ""
+	}
+	function btActionOutput(raw) {
+		var mac = btActionProc.actionMac
+		if (!mac) return
+		var clean = ("" + raw).replace(/\x1b\[[0-9;]*m/g, "")
+		if (clean.trim().length === 0) return
+		var lines = clean.split("\n")
+		var err = ""
+		for (var i = 0; i < lines.length; i++) {
+			var l = lines[i]; if (l.length === 0) continue
+			if (/Connection successful|Pairing successful|AlreadyConnected|Already connected|Connected: yes|Device has been removed|Successful disconnected/i.test(l))
+				err = ""
+			else if (/Failed|Host is down|Authentication|page.?timeout|not available|Error/i.test(l))
+				err = root.btShortError(l) || "Failed"
+		}
+		var e = {}
+		for (var k in root.btErrors) e[k] = root.btErrors[k]
+		if (err !== "") e[mac] = err
+		else delete e[mac]
+		root.btErrors = e
+	}
+	function btSendAction(mac, body) {
+		btActionProc.actionMac = mac
+		btActionProc.command = ["bash", "-c", body]
+		btActionProc.running = true
+	}
 	function connectBt(mac) {
 		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
 		root.btConnectingMAC = mac
-		btActionProc.command = ["bash", "-c",
+		btSendAction(mac,
 			"bluetoothctl scan off >/dev/null 2>&1; " +
 			"if ! bluetoothctl info " + mac + " 2>/dev/null | grep -q 'Paired: yes'; then " +
-			"bluetoothctl --timeout 30 pair " + mac + " >/dev/null 2>&1; " +
-			"bluetoothctl --timeout 10 trust " + mac + " >/dev/null 2>&1; " +
+			"bluetoothctl --timeout 30 pair " + mac + " 2>&1; " +
+			"bluetoothctl --timeout 10 trust " + mac + " 2>&1; " +
 			"fi; " +
-			"bluetoothctl --timeout 30 connect " + mac + " >/dev/null 2>&1"]
-		btActionProc.running = true
+			"bluetoothctl --timeout 30 connect " + mac + " 2>&1")
 	}
 	function disconnectBt(mac) {
 		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
-		btActionProc.command = ["bash", "-c", "echo -e 'disconnect " + mac + "\\nquit' | bluetoothctl 2>/dev/null"]
-		btActionProc.running = true
+		btSendAction(mac, "echo -e 'disconnect " + mac + "\\nquit' | bluetoothctl 2>&1")
 	}
 	function pairBt(mac) {
 		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
 		root.btConnectingMAC = mac
-		btActionProc.command = ["bash", "-c",
+		btSendAction(mac,
 			"bluetoothctl scan off >/dev/null 2>&1; " +
 			"bluetoothctl pairable on >/dev/null 2>&1; " +
-			"bluetoothctl --timeout 30 pair " + mac + " >/dev/null 2>&1; " +
-			"bluetoothctl --timeout 10 trust " + mac + " >/dev/null 2>&1; " +
-			"bluetoothctl --timeout 30 connect " + mac + " >/dev/null 2>&1"]
-		btActionProc.running = true
+			"bluetoothctl --timeout 30 pair " + mac + " 2>&1; " +
+			"bluetoothctl --timeout 10 trust " + mac + " 2>&1; " +
+			"bluetoothctl --timeout 30 connect " + mac + " 2>&1")
+	}
+	function repairBt(mac) {
+		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
+		root.btConnectingMAC = mac
+		btSendAction(mac,
+			"echo -e 'disconnect " + mac + "\\nremove " + mac + "\\nquit' | bluetoothctl 2>&1; " +
+			"sleep 1; " +
+			"bluetoothctl scan off >/dev/null 2>&1; " +
+			"bluetoothctl pairable on >/dev/null 2>&1; " +
+			"bluetoothctl --timeout 30 pair " + mac + " 2>&1; " +
+			"bluetoothctl --timeout 10 trust " + mac + " 2>&1; " +
+			"bluetoothctl --timeout 30 connect " + mac + " 2>&1")
 	}
 	function forgetBt(mac) {
 		if (!/^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test("" + mac)) return   // secfix
-		btActionProc.command = ["bash", "-c", "echo -e 'remove " + mac + "\\nquit' | bluetoothctl 2>/dev/null"]
-		btActionProc.running = true
+		btSendAction(mac, "echo -e 'remove " + mac + "\\nquit' | bluetoothctl 2>&1")
 	}
 
 	// ── Wifi helpers ──────────────────────────────────────────────────────
@@ -1489,12 +1612,14 @@ ShellRoot {
 			case "files":   launcherMode = "files";   scheduleFileSearch(); break
 			case "windows": launcherMode = "windows"; loadWindows(); break
 			case "web":     launcherMode = "web";     buildWebURL(tail); break
+			case "nepali":  launcherMode = "nepali";  scheduleNepali(); break
 			default:        launcherMode = "command"; launcherQuery = head; break
 		}
 	}
 	function scheduleCalc()       { calcDebounce.restart() }
 	function scheduleNixSearch()  { nixDebounce.restart() }
 	function scheduleFileSearch() { fileDebounce.restart() }
+	function scheduleNepali()     { nepaliDebounce.restart() }
 
 	function runCalc() {
 		calcExpr = launcherQuery.trim()
@@ -1523,6 +1648,16 @@ ShellRoot {
 		fdSearchProc.query = q
 		fdSearchProc.running = true
 	}
+	function runNepali() {
+		var q = launcherQuery.trim()
+		nepaliInput = q
+		nepaliResult = ""
+		if (q === "") { nepaliBusy = false; return }
+		nepaliBusy = true
+		nepaliProc.running = false
+		nepaliProc.query = q
+		nepaliProc.running = true
+	}
 	function loadWindows() {
 		windowListProc.running = false
 		windowListProc.running = true
@@ -1543,6 +1678,7 @@ ShellRoot {
 		if (item.kind === "app") { launchApp(item); return }
 		if (item.kind === "command") { runLauncherCommand(item.cmd, item.needArg); return }
 		if (item.kind === "calc") { copyText(item.copy); launcherVisible = false; return }
+		if (item.kind === "nepali") { copyText(item.copy); launcherVisible = false; return }
 		if (item.kind === "file") { openPath(item.path); launcherVisible = false; return }
 		if (item.kind === "window") { focusWindow(item.address, item.ws); launcherVisible = false; return }
 		if (item.kind === "web") { openURL(item.url); launcherVisible = false; return }
@@ -1573,7 +1709,7 @@ ShellRoot {
 		Quickshell.execDetached(["kitty", "-e", "comma", exe])
 	}
 
-	// ── Wallpaper application (hyprpaper + blur only, no wal) ─────────────────
+	// ── Wallpaper application (hyprpaper + lock-screen copy, no wal) ─────────
 	function applyWallpaper(wallpaper) {
 		root.currentWallpaper = wallpaper.path
 		root.launcherVisible = false
@@ -1656,15 +1792,15 @@ ShellRoot {
 	Process {
 		id: applyWallProc
 		onExited: {
-			if (!walStepBlur.running) walStepBlur.running = true
+			if (!walStepLock.running) walStepLock.running = true
 		}
 	}
 	Process {
-		id: walStepBlur
+		id: walStepLock
 		command: {
 			var wp = root.currentWallpaper   // secfix: no shell
-			return ["convert", wp + (wp.endsWith(".gif") ? "[0]" : ""), "-resize", "1920x", "-blur", "0x5", "-quality", "85",
-				root.wallpaperPath + "/.current-blurred.jpg"]
+			return ["convert", wp + (wp.endsWith(".gif") || wp.endsWith(".webp") ? "[0]" : ""), "-resize", "1920x", "-quality", "85",
+				root.wallpaperPath + "/.current-lock.jpg"]
 		}
 		onExited: root.walApplying = false
 	}
@@ -1739,12 +1875,12 @@ ShellRoot {
 			"  if [ ! -f \"$thumb\" ] || [ \"$f\" -nt \"$thumb\" ]; then " +
 			"    if command -v vipsthumbnail >/dev/null 2>&1; then " +
 			"      case \"$f\" in " +
-			"        *.gif) convert \"${f}[0]\" -thumbnail 180x120^ -gravity center -extent 180x120 -quality 85 \"$thumb\" 2>/dev/null ;; " +
+			"        *.gif|*.webp) convert \"${f}[0]\" -thumbnail 180x120^ -gravity center -extent 180x120 -quality 85 \"$thumb\" 2>/dev/null ;; " +
 			"        *) vipsthumbnail \"$f\" -s 180x120 -o \"$thumb\" 2>/dev/null || convert \"$f\" -thumbnail 180x120^ -gravity center -extent 180x120 -quality 85 \"$thumb\" 2>/dev/null ;; " +
 			"      esac; " +
 			"    else " +
 			"      case \"$f\" in " +
-			"        *.gif) convert \"${f}[0]\" -thumbnail 180x120^ -gravity center -extent 180x120 -quality 85 \"$thumb\" 2>/dev/null ;; " +
+			"        *.gif|*.webp) convert \"${f}[0]\" -thumbnail 180x120^ -gravity center -extent 180x120 -quality 85 \"$thumb\" 2>/dev/null ;; " +
 			"        *) convert \"$f\" -thumbnail 180x120^ -gravity center -extent 180x120 -quality 85 \"$thumb\" 2>/dev/null ;; " +
 			"      esac; " +
 			"    fi; " +
@@ -1811,6 +1947,7 @@ ShellRoot {
 	Timer { id: calcDebounce; interval: 130; onTriggered: root.runCalc() }
 	Timer { id: nixDebounce;  interval: 250; onTriggered: root.runNixSearch() }
 	Timer { id: fileDebounce; interval: 250; onTriggered: root.runFileSearch() }
+	Timer { id: nepaliDebounce; interval: 350; onTriggered: root.runNepali() }
 
 	Process {
 		id: calcProc
@@ -1820,6 +1957,20 @@ ShellRoot {
 			onStreamFinished: {
 				if (calcProc.query !== root.calcExpr || root.launcherMode !== "calc") return
 				root.calcResult = this.text.trim()
+				root.selectedIndex = 0
+			}
+		}
+	}
+
+	Process {
+		id: nepaliProc
+		property string query: ""
+		command: ["bash", root.homePath + "/.config/scripts/nepali-roman.sh", nepaliProc.query]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				if (nepaliProc.query !== root.nepaliInput || root.launcherMode !== "nepali") return
+				root.nepaliResult = this.text.trim()
+				root.nepaliBusy = false
 				root.selectedIndex = 0
 			}
 		}
@@ -2031,15 +2182,6 @@ ShellRoot {
 	}
 	Loader { id: stIdleLoader; source: "components/StIdle.qml" }
 
-	Connections {
-		target: Hyprland
-		function onRawEvent(event) {
-			var n = event.name
-			// a config reload drops the blur rule — put it back (not in a loop)
-			if (n === "configreloaded" && root.barOpacity === "blur" && Date.now() - root.barBlurAt > 5000) root.applyBarBlur()
-		}
-	}
-
 	// ── Jarvis ──────────────────────────────────────────────────────
 	Process {
 		id: jarvisProc
@@ -2139,9 +2281,11 @@ ShellRoot {
 			onRead: data => {
 				var p = data.trim().split(" ")
 				if (p.indexOf("float") >= 0) root.barFloating = true
+				if (p.indexOf("single") >= 0) root.barSeparate = false
+				if (p.indexOf("separate") >= 0) root.barSeparate = true
 				if (["top", "bottom", "left", "right"].indexOf(p[0]) >= 0) root.barPosition = p[0]
 				if (["default", "i3"].indexOf(p[2]) >= 0) root.barStyle = p[2]
-				if (["opaque", "transparent", "blur"].indexOf(p[3]) >= 0) root.barOpacity = p[3]
+				if (["opaque", "transparent"].indexOf(p[3]) >= 0) root.barOpacity = p[3]
 				if (["shown", "auto", "hidden"].indexOf(p[1]) >= 0) root.barMode = p[1]
 			}
 		}
@@ -2230,7 +2374,7 @@ ShellRoot {
 	}
 	Process {
 		id: recPollProc
-		command: ["bash", "-c", "pgrep -x wf-recorder >/dev/null || pgrep -af 'gpu-screen-recorder(-wrapped)? -w' | grep -v /Videos/focus/ | grep -q ."]
+		command: ["bash", "-c", "pgrep -af 'gpu-screen-recorder(-wrapped)? -w' | grep -v /Videos/focus/ | grep -q ."]
 		onExited: (code, status) => {
 			var on = code === 0
 			if (on && !root.recording) root.recStartedAt = Date.now()
@@ -2371,24 +2515,22 @@ ShellRoot {
 			"paired=$(echo \"$info\" | grep -oP 'Paired: \\K\\w+'); " +
 			"connected=$(echo \"$info\" | grep -oP 'Connected: \\K\\w+'); " +
 			"battery=$(echo \"$info\" | grep -oP 'Battery Percentage:.*\\(\\K[0-9]+'); " +
-			"if [ \"$paired\" = \"yes\" ]; then echo \"${mac}|${name}|${connected}|${battery}\"; fi; done"]
-		stdout: SplitParser {
-			onRead: data => {
-				var line = data.trim(); if (line.length === 0) return
-				var parts = line.split("|"); if (parts.length < 3) return
-				var mac = parts[0]; var name = parts[1]; var connected = parts[2] === "yes"
-				var battery = parts.length >= 4 && parts[3] !== "" ? parseInt(parts[3]) : -1
-				var current = root.btPairedDevices.slice()
-				var found = false
-				for (var i = 0; i < current.length; i++) {
-					if (current[i].mac === mac) {
-						current[i] = { mac: mac, name: name, connected: connected, battery: battery }
-						found = true
-						break
-					}
+			"icon=$(echo \"$info\" | grep -oP 'Icon: \\K\\S+'); " +
+			"if [ \"$paired\" = \"yes\" ]; then printf '%s\\t%s\\t%s\\t%s\\t%s\\n' \"$mac\" \"$name\" \"${connected:-no}\" \"$battery\" \"$icon\"; fi; done"]
+		stdout: StdioCollector {
+			onStreamFinished: {
+				var lines = this.text.split("\n")
+				var list = []
+				for (var i = 0; i < lines.length; i++) {
+					var line = lines[i].trim(); if (line.length === 0) continue
+					var p = line.split("\t"); if (p.length < 3 || p[0].length !== 17) continue
+					list.push({
+						mac: p[0], name: p[1] || p[0], connected: p[2] === "yes",
+						battery: p.length > 3 && p[3] !== "" ? parseInt(p[3]) : -1,
+						icon: p.length > 4 ? p[4] : ""
+					})
 				}
-				if (!found) current.push({ mac: mac, name: name, connected: connected, battery: battery })
-				root.btPairedDevices = current
+				root.btSetPaired(list)   // full replace → stale devices disappear
 			}
 		}
 	}
@@ -2419,6 +2561,9 @@ ShellRoot {
 	}
 	Process {
 		id: btActionProc
+		property string actionMac: ""
+		stdout: StdioCollector { onStreamFinished: root.btActionOutput(this.text) }
+		stderr: StdioCollector { onStreamFinished: root.btActionOutput(this.text) }
 		onExited: { root.btConnectingMAC = ""; btActionDelayTimer.start() }
 	}
 	Timer { id: btActionDelayTimer; interval: 2500; repeat: false; onTriggered: refreshBluetooth() }
@@ -2427,6 +2572,13 @@ ShellRoot {
 		interval: 3600000   // re-read BlueZ device/battery state every hour
 		repeat: true
 		running: root.btEnabled
+		onTriggered: { if (!btDevicesProc.running) btDevicesProc.running = true }
+	}
+	Timer {   // live state while the panel is open (devices can connect/reconnect on their own)
+		id: btLiveTimer
+		interval: 2500
+		repeat: true
+		running: root.btVisible && root.btEnabled
 		onTriggered: { if (!btDevicesProc.running) btDevicesProc.running = true }
 	}
 
@@ -2510,7 +2662,9 @@ ShellRoot {
 	BlastOverlay {}
 	WorkspaceOverview {}
 	EqPanel {}
-	ScreenTimePanel {}
+	Wellbeing { id: wellbeing }
+	WellbeingOverlay { controller: wellbeing }
+	ScreenTimePanel { wellbeing: wellbeing }
 	Loader { active: root.jarvisEnabled; source: Qt.resolvedUrl("components/JarvisPanel.qml") }
 	Loader { active: root.jarvisEnabled; source: Qt.resolvedUrl("components/JarvisTimeline.qml") }
 	// DISK / MEM panels (bar blocks)
@@ -2539,6 +2693,8 @@ ShellRoot {
 	IpcHandler { target: "mem";  function toggle() { root.toggleMemPanel() } }
 	DiskPanel {}
 	MemPanel {}
+	IpcHandler { target: "headphone"; function toggle() { root.toggleHeadphonePanel() } }
+	HeadphonePanel {}
 	BarMenu {}
 	BarReveal {}
 

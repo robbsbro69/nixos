@@ -2,10 +2,13 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 
 // EqPanel.qml — sound panel. Right-click the volume notch to open.
 //   Output / Microphone: pick the device, set its volume, mute it (wpctl)
+//   Applications: one row per app playing audio; volume/mute apply to every
+//   playback stream that app has (tabs/players grouped together)
 //   Equalizer: 10-band PipeWire filter-chain managed by ~/.config/scripts/eq.sh — it sits in
 //   front of whatever output is the default (smart filter), state in root.eq* / state/eq.
 
@@ -48,10 +51,16 @@ PanelWindow {
 	property var sources: []
 	readonly property var outDev: pickDefault(sinks)
 	readonly property var inDev: pickDefault(sources)
-	readonly property string sinkName: outDev ? outDev.desc : ""
+	readonly property string sinkName: outDev ? devLabel(outDev) : ""
 	readonly property string devScript: root.homePath + "/.config/scripts/audio-devices.sh"
 	property var pendingVol: ({})       // id → percent, flushed by volFlush
 	property real holdUntil: 0          // ignore polled volumes right after a local change
+	property var streams: []            // raw playback streams from audio-devices.sh
+	property var apps: []               // playback streams grouped per application
+	property var localAppVol: ({})      // key → % while a slider is being dragged
+	property var localAppMute: ({})     // key → bool right after a mute click
+	property string appsSig: ""          // fingerprint of the last apps poll (skip identical redraws)
+	readonly property real maxAppH: Math.max(38, Math.min(136, (screen ? screen.height : 1080) - 640))
 
 	// band label: +3 / -1.5 / 0
 	function fmtDb(g) {
@@ -78,6 +87,15 @@ PanelWindow {
 		var t = ("" + desc).replace(/ (Analog|Digital) Stereo.*$/i, "").replace(/ Stereo$/i, "")
 		t = t.replace(/^(Family \w+ |Rembrandt |Raven |Renoir )/, "").replace(/ \(.*\)$/, "")
 		return t.length > 22 ? t.substring(0, 21) + "…" : t
+	}
+	// device name plus the active port (a 3.5 mm jack is a port on the analog sink,
+	// not a separate sink, so without this it looks like the headphones aren't there)
+	function devLabel(d) {
+		if (!d) return ""
+		var t = shortName(d.desc)
+		if (d.routeDesc && (d.type === "headphones" || d.kind === "source"))
+			t += " · " + d.routeDesc
+		return t
 	}
 	function refresh() { if (!devProc.running) devProc.running = true }
 	function setDefault(d) {
@@ -108,23 +126,111 @@ PanelWindow {
 		holdUntil = Date.now() + 1200
 	}
 
+	// group playback streams by application: one row per app, all its streams move together
+	function buildApps(list) {
+		var map = {}, order = []
+		for (var i = 0; i < list.length; i++) {
+			var s = list[i]
+			var name = s.app || "Unknown"
+			var key = name.toLowerCase()
+			var g = map[key]
+			if (!g) {
+				g = { key: key, app: name, ids: [], vols: [], muted: true, media: "",
+				      count: 0, vol: 0, playing: false }
+				map[key] = g
+				order.push(key)
+			}
+			g.ids.push(s.id)
+			g.vols.push(s.vol)
+			g.muted = g.muted && s.muted
+			if (s.state === "running") g.playing = true
+			if (s.media && !g.media) g.media = s.media
+		}
+		var out = []
+		for (var j = 0; j < order.length; j++) {
+			var a = map[order[j]]
+			var sum = 0
+			for (var k = 0; k < a.vols.length; k++) sum += a.vols[k]
+			a.vol = Math.round(sum / a.vols.length)
+			a.count = a.ids.length
+			out.push(a)
+		}
+		out.sort(function(a, b) { return a.app.toLowerCase().localeCompare(b.app.toLowerCase()) })
+		return out
+	}
+	function appsSignature(list) {
+		var rows = []
+		for (var i = 0; i < list.length; i++) {
+			var a = list[i]
+			rows.push([a.key, a.app, a.vol, a.muted ? 1 : 0, a.media, a.count, a.playing ? 1 : 0].join("\u001f"))
+		}
+		return rows.join("\u001e")
+	}
+	function appVolOf(app) {
+		if (!app) return 0
+		var v = eqPanel.localAppVol[app.key]
+		return v === undefined ? app.vol : v
+	}
+	function appMutedOf(app) {
+		if (!app) return false
+		var m = eqPanel.localAppMute[app.key]
+		return m === undefined ? app.muted : m
+	}
+	function setAppVolume(app, v) {
+		if (!app) return
+		v = Math.max(0, Math.min(100, Math.round(v)))
+		var lv = Object.assign({}, eqPanel.localAppVol)
+		lv[app.key] = v
+		eqPanel.localAppVol = lv
+		var pv = Object.assign({}, pendingVol)
+		for (var i = 0; i < app.ids.length; i++) pv[app.ids[i]] = v
+		pendingVol = pv
+		holdUntil = Date.now() + 1200
+		if (!volFlush.running) volFlush.start()
+	}
+	function toggleAppMute(app) {
+		if (!app) return
+		var target = !eqPanel.appMutedOf(app)      // all muted → unmute all, otherwise mute all
+		for (var i = 0; i < app.ids.length; i++)
+			Quickshell.execDetached(["wpctl", "set-mute", app.ids[i], target ? "1" : "0"])
+		var lm = Object.assign({}, eqPanel.localAppMute)
+		lm[app.key] = target
+		eqPanel.localAppMute = lm
+		holdUntil = Date.now() + 1200
+	}
+
 	Process {
 		id: devProc
 		command: [eqPanel.devScript]
 		stdout: StdioCollector {
 			onStreamFinished: {
 				if (Date.now() < eqPanel.holdUntil) return
-				var sk = [], sr = []
+				var sk = [], sr = [], st = []
 				var lines = this.text.split("\n")
 				for (var i = 0; i < lines.length; i++) {
 					var f = lines[i].split("|")
-					if (f.length < 7) continue
+					if (f.length < 9) continue
+					if (f[0] === "stream") {
+						st.push({ id: f[1], vol: parseInt(f[2]) || 0, muted: f[3] === "1",
+						          app: f[4], media: f[5], bin: f[6], node: f[7], state: f[8] })
+						continue
+					}
 					var d = { kind: f[0], id: f[1], def: f[2] === "1", vol: parseInt(f[3]) || 0,
-					          muted: f[4] === "1", type: f[5], desc: f.slice(6).join("|") }
+					          muted: f[4] === "1", type: f[5], route: f[6], routeDesc: f[7],
+					          desc: f.slice(8).join("|") }
 					if (d.kind === "sink") sk.push(d); else sr.push(d)
 				}
 				eqPanel.sinks = sk
 				eqPanel.sources = sr
+				eqPanel.streams = st
+				var merged = eqPanel.buildApps(st)
+				var sig = eqPanel.appsSignature(merged)
+				eqPanel.localAppVol = ({})
+				eqPanel.localAppMute = ({})
+				if (sig !== eqPanel.appsSig) {
+					eqPanel.apps = merged
+					eqPanel.appsSig = sig
+				}
 			}
 		}
 	}
@@ -202,7 +308,7 @@ PanelWindow {
 							font.family: "JetBrainsMono Nerd Font"
 						}
 						Text {
-							text: eqPanel.shortName(modelData.desc)
+							text: eqPanel.devLabel(modelData)
 							color: sel ? root.walForeground : root.walColor8
 							font.pixelSize: 10
 							font.bold: sel
@@ -392,6 +498,186 @@ PanelWindow {
 							list: eqPanel.sources
 							dev: eqPanel.inDev
 							accent: root.walPeach
+						}
+					}
+				}
+
+				// ── Applications (per-app volume / mute) ────────────────
+				Rectangle {
+					Layout.fillWidth: true
+					Layout.preferredHeight: appCol.implicitHeight + 24
+					radius: 14
+					color: root.card(0.3)
+
+					ColumnLayout {
+						id: appCol
+						anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+						spacing: 8
+
+						RowLayout {
+							Layout.fillWidth: true
+							spacing: 6
+							Text {
+								text: "APPLICATIONS"
+								color: root.walColor8
+								font.pixelSize: 9
+								font.bold: true
+								font.letterSpacing: 0.8
+								font.family: "JetBrainsMono Nerd Font"
+							}
+							Item { Layout.fillWidth: true }
+							Text {
+								visible: eqPanel.apps.length > 0
+								text: eqPanel.apps.length + (eqPanel.apps.length === 1 ? " app" : " apps")
+								color: root.walColor8
+								font.pixelSize: 9
+								font.family: "JetBrainsMono Nerd Font"
+								opacity: 0.7
+							}
+						}
+						Text {
+							visible: eqPanel.apps.length === 0
+							text: "No applications playing audio"
+							color: root.walColor8
+							font.pixelSize: 9
+							font.family: "JetBrainsMono Nerd Font"
+							opacity: 0.6
+						}
+						Flickable {
+							id: appFlick
+							visible: eqPanel.apps.length > 0
+							Layout.fillWidth: true
+							Layout.preferredHeight: Math.min(appList.implicitHeight, eqPanel.maxAppH)
+							contentWidth: width
+							contentHeight: appList.implicitHeight
+							boundsBehavior: Flickable.StopAtBounds
+							flickableDirection: Flickable.VerticalFlick
+							interactive: contentHeight > height
+							clip: true
+							ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+							ColumnLayout {
+								id: appList
+								width: appFlick.width
+								spacing: 4
+								Repeater {
+									model: eqPanel.apps
+									delegate: Rectangle {
+										id: appRow
+										required property var modelData
+										readonly property var app: modelData
+										readonly property int vol: eqPanel.appVolOf(modelData)
+										readonly property bool muted: eqPanel.appMutedOf(modelData)
+										Layout.fillWidth: true
+										Layout.preferredHeight: 34
+										radius: 10
+										color: root.card(0.25)
+										opacity: app.playing ? 1 : 0.6
+
+										RowLayout {
+											anchors.fill: parent
+											anchors.leftMargin: 8
+											anchors.rightMargin: 8
+											spacing: 8
+
+											Text {
+												text: "󰕾"
+												color: appRow.muted ? root.walColor8 : root.walColor13
+												font.pixelSize: 13
+												font.family: "JetBrainsMono Nerd Font"
+												MouseArea {
+													anchors.fill: parent
+													anchors.margins: -5
+													cursorShape: Qt.PointingHandCursor
+													onClicked: eqPanel.toggleAppMute(appRow.app)
+												}
+											}
+
+											ColumnLayout {
+												Layout.fillWidth: true
+												spacing: 0
+												Text {
+													Layout.fillWidth: true
+													text: appRow.app.app
+													color: root.walForeground
+													font.pixelSize: 10
+													font.bold: true
+													font.family: "JetBrainsMono Nerd Font"
+													elide: Text.ElideRight
+												}
+												Text {
+													Layout.fillWidth: true
+													text: appRow.app.count > 1
+														? appRow.app.count + " streams" + (appRow.app.media ? " · " + appRow.app.media : "")
+														: appRow.app.media
+													visible: text.length > 0
+													color: root.walColor8
+													font.pixelSize: 8
+													font.family: "JetBrainsMono Nerd Font"
+													elide: Text.ElideRight
+													opacity: 0.75
+												}
+											}
+
+											Item {
+												id: appSlider
+												readonly property int v: appRow.vol
+												readonly property bool m: appRow.muted
+												Layout.preferredWidth: 116
+												Layout.preferredHeight: 18
+
+												Rectangle {
+													id: appTrack
+													anchors.verticalCenter: parent.verticalCenter
+													width: parent.width
+													height: 5
+													radius: 2.5
+													color: root.card(0.45)
+													Rectangle {
+														width: parent.width * Math.min(100, appSlider.v) / 100
+														height: parent.height
+														radius: 2.5
+														color: appSlider.m ? root.walColor8 : root.walColor13
+													}
+												}
+												Rectangle {
+													x: appTrack.width * Math.min(100, appSlider.v) / 100 - width / 2
+													anchors.verticalCenter: parent.verticalCenter
+													width: 12; height: 12; radius: 6
+													color: root.walForeground
+													border.width: 2
+													border.color: appSlider.m ? root.walColor8 : root.walColor13
+												}
+												MouseArea {
+													anchors.fill: parent
+													anchors.topMargin: -8
+													anchors.bottomMargin: -8
+													cursorShape: Qt.PointingHandCursor
+													property real acc: 0
+													onPressed: function(mouse) { eqPanel.setAppVolume(appRow.app, mouse.x / width * 100) }
+													onPositionChanged: function(mouse) { if (pressed) eqPanel.setAppVolume(appRow.app, mouse.x / width * 100) }
+													onWheel: function(wheel) {
+														acc += wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.pixelDelta.y * 4
+														var n = acc >= 0 ? Math.floor(acc / 120) : Math.ceil(acc / 120)
+														if (n === 0) return
+														acc -= n * 120
+														eqPanel.setAppVolume(appRow.app, appRow.vol + n * 5)
+													}
+												}
+											}
+
+											Text {
+												Layout.preferredWidth: 34
+												text: appRow.muted ? "muted" : appRow.vol + "%"
+												color: root.walColor8
+												font.pixelSize: 9
+												font.family: "JetBrainsMono Nerd Font"
+												horizontalAlignment: Text.AlignRight
+											}
+										}
+									}
+								}
+							}
 						}
 					}
 				}

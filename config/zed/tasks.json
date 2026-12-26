@@ -1,0 +1,27 @@
+// Zed tasks
+// Docs: https://zed.dev/docs/tasks
+[
+  {
+    "label": "rust: run",
+    "command": "$HOME/.config/scripts/rust-run.fish run",
+    "tags": ["rust-main"],
+    "save": "all"
+  },
+  {
+    "label": "rust: test",
+    "command": "$HOME/.config/scripts/rust-run.fish test",
+    "tags": ["rust-test"],
+    "save": "all"
+  },
+  {
+    "label": "rust: check",
+    "command": "$HOME/.config/scripts/rust-run.fish check",
+    "save": "all"
+  },
+  {
+    "label": "rust: run file",
+    "command": "rustc \"$ZED_FILE\" -o /tmp/zed-run && /tmp/zed-run",
+    "cwd": "$ZED_DIRNAME",
+    "save": "current"
+  }
+]

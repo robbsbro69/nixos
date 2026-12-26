@@ -1,5 +1,18 @@
-{pkgs, ...}: {
-  boot.kernelPackages = pkgs.linuxPackages;
+{pkgs, ...}: let
+  # Held at Linux 6.18.66 even after the 26.11 upgrade. Build it with 26.11's
+  # own kernel expression so its modules output includes `modules.cer`.
+  kernel = pkgs.linux_6_18.override {
+    argsOverride = {
+      version = "6.18.66";
+      modDirVersion = "6.18.66";
+      src = pkgs.fetchurl {
+        url = "mirror://kernel/linux/kernel/v6.x/linux-6.18.66.tar.xz";
+        hash = "sha256-7CC0q8yrVsBlauk6qGnWULNDbttqiM9Ve2b7RJEYEak=";
+      };
+    };
+  };
+in {
+  boot.kernelPackages = pkgs.linuxPackagesFor kernel;
   boot.blacklistedKernelModules = ["nouveau"];
   boot.kernelModules = ["kvm-amd"];
   #  boot.kernelPatches = [

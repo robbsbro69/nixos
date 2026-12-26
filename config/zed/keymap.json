@@ -1,0 +1,12 @@
+// Zed keymap
+// Docs: https://zed.dev/docs/key-bindings
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      "alt-r": ["task::Spawn", { "task_name": "rust: run" }],
+      "alt-t": ["task::Spawn", { "task_name": "rust: test" }],
+      "alt-c": ["task::Spawn", { "task_name": "rust: check" }]
+    }
+  }
+]

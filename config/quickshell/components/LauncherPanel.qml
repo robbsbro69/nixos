@@ -295,7 +295,7 @@ PanelWindow {
                                             						text: modelData.name
                                             						color: index === root.selectedIndex ? root.walColor5 : root.walForeground
                                             						font.pixelSize: 13
-                                            						font.family: "JetBrainsMono Nerd Font"
+                                            						font.family: modelData.font || "JetBrainsMono Nerd Font"
                                             						font.bold: index === root.selectedIndex
                                             						elide: Text.ElideRight
                                             						Behavior on color { 

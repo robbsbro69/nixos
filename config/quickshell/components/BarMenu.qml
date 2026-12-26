@@ -20,7 +20,8 @@ PanelWindow {
 		right: root.barVertical ? root.barPosition === "right" : true
 	}
 	margins {
-		top: root.barVertical ? 8 : root.barInsetTop + 6
+		// side bar: open beside the icon that was clicked (clamped on screen)
+		top: root.barVertical ? root.popTop(bm.implicitHeight, bm.screen) : root.barInsetTop + 6
 		bottom: root.barVertical ? 0 : (root.barInsetBottom + 6)
 		left: root.barVertical && root.barPosition === "left" ? root.barInsetLeft + 8 : 8
 		right: root.barVertical && root.barPosition === "right" ? root.barInsetRight + 8 : 8
@@ -176,6 +177,11 @@ PanelWindow {
 
 					Text { text: "LAYOUT"; color: root.walColor8; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8; font.family: "JetBrainsMono Nerd Font" }
 					Seg {
+						model: [{ k: "separate", t: "Separate" }, { k: "single", t: "Single" }]
+						current: root.barSeparate ? "separate" : "single"
+						onPicked: k => root.setBarSeparate(k === "separate")
+					}
+					Seg {
 						model: [{ k: "attached", t: "Attached" }, { k: "floating", t: "Floating" }]
 						current: root.barFloating ? "floating" : "attached"
 						onPicked: k => root.setBarFloating(k === "floating")
@@ -183,7 +189,7 @@ PanelWindow {
 
 					Text { text: "TRANSPARENCY"; color: root.walColor8; font.pixelSize: 9; font.bold: true; font.letterSpacing: 0.8; font.family: "JetBrainsMono Nerd Font" }
 					Seg {
-						model: [{ k: "opaque", t: "Opaque" }, { k: "transparent", t: "Transparent" }, { k: "blur", t: "Blur" }]
+						model: [{ k: "opaque", t: "Opaque" }, { k: "transparent", t: "Transparent" }]
 						current: root.barOpacity
 						onPicked: k => root.setBarOpacity(k)
 					}
@@ -202,6 +208,7 @@ PanelWindow {
 								required property var modelData
 								readonly property bool sel: root.themeName === modelData.k
 								readonly property var p: root.palettes[modelData.k][root.lightMode ? "light" : "dark"]
+								readonly property var ac: root.accentPair(modelData.k)
 								Layout.fillWidth: true
 								Layout.preferredHeight: 34
 								radius: 10
@@ -213,7 +220,7 @@ PanelWindow {
 									anchors.verticalCenter: parent.verticalCenter
 									x: 7
 									spacing: 8
-									// swatch: the theme's background with its accents
+									// swatch: the theme's background with its accent pair
 									Rectangle {
 										width: 40; height: 20; radius: 6
 										anchors.verticalCenter: parent.verticalCenter
@@ -222,10 +229,10 @@ PanelWindow {
 										border.color: root.card(0.6)
 										Row {
 											anchors.centerIn: parent
-											spacing: 3
+											spacing: 5
 											Repeater {
-												model: [tCard.p.pink, tCard.p.mauve, tCard.p.green, tCard.p.red]
-												Rectangle { required property var modelData; width: 6; height: 6; radius: 3; color: modelData }
+												model: [tCard.ac.a, tCard.ac.b]
+												Rectangle { required property var modelData; width: 8; height: 8; radius: 4; color: modelData }
 											}
 										}
 									}

@@ -24,7 +24,6 @@ https://github.com/user-attachments/assets/370773de-65d8-40f3-ad4d-80987ba59b45
 - [Layout](#layout)
 - [The bar](#the-bar)
 - [Panels](#panels)
-- [Lyrics & subtitles](#lyrics--subtitles)
 - [Pomodoro & focus mode](#pomodoro--focus-mode)
 - [Theming](#theming)
 - [Hyprland](#hyprland)
@@ -48,7 +47,7 @@ https://github.com/user-attachments/assets/370773de-65d8-40f3-ad4d-80987ba59b45
 | Login / boot  | SDDM + Plymouth (Catppuccin), systemd-boot, latest kernel               |
 | GPU           | AMD iGPU + NVIDIA (open driver, PRIME offload)                          |
 | Terminal      | Kitty + Starship                                                        |
-| Editors       | Neovim (minimal, built-in `vim.pack`), VS Code, Arduino IDE, PlatformIO |
+| Editors       | Neovim (minimal, built-in `vim.pack`), Zed, PlatformIO                 |
 | Files         | Thunar + Yazi                                                           |
 | Browsers      | Zen (default, flake) + Brave                                            |
 | Music / video | MPD + rmpc, Spotify (Spicetify), mpv (MPRIS)                     |
@@ -125,22 +124,21 @@ Top, bottom, left or right, picked from the bar menu (`󰏘` button or `Super+Ct
 | Position     | Top · Bottom · Left · Right (`Super+Shift+B` cycles)                           |
 | Visibility   | Always · Auto-hide (touch the edge) · Hidden (`Super+B` toggles)                |
 | Style        | **Default** · **i3bar** · **Enjoy** (Default without the work components) |
-| Layout       | Attached · Floating (equal gap on every side, square corners)                   |
-| Transparency | Opaque · Transparent · Blur                                                     |
+| Layout       | Attached · Floating (equal gap on every side, rounded corners)                  |
+| Transparency | Opaque · Transparent                                                           |
 | Theme        | Catppuccin · Rosé Pine · Nord · Dracula · Gruvbox · Tokyo Night · Monochrome, light/dark |
 
 ### Default style, left to right
 
 | Component        | Left click                 | Right click         | Other                              |
 | ---------------- | -------------------------- | ------------------- | ---------------------------------- |
-| NixOS logo       | App launcher               | Wallpaper picker    |                                    |
-| Clock / date     | Clock panel                | Calendar            |                                    |
-| Workspaces       | Switch                     | Workspace overview  | Scroll to cycle                    |
+| Workspaces       | Switch                     | Workspace overview  | I–V always shown · scroll to cycle |
 | Music            | Play / pause               | Music panel         | Middle: next · scroll: next / prev |
-| Lyrics ticker    | —                          | —                   | see [Lyrics & subtitles](#lyrics--subtitles) |
+| NixOS logo       | App launcher               | Wallpaper picker    | centered with the clock            |
+| Clock / date     | Calendar                   | Clock panel         |                                    |
 | Battery          | Screen time                |                     | animated while charging            |
 | Volume           | Sound / EQ panel           | Mute                | Scroll ±5 %                        |
-| Network          | Wi-Fi panel                | Bluetooth panel     | Middle: network usage panel · live ↓ next to the icon |
+| Network          | Wi-Fi panel                | Bluetooth panel     | Middle: network usage panel        |
 | Tray             | Activate                   | Menu                |                                    |
 | Pomodoro bomb    | Pomodoro panel             | Start / pause       | Middle: reset · scroll: minutes    |
 | Recorder `󰑋`     | Recorder menu / stop       | Recorder menu       | red timer while recording          |
@@ -151,7 +149,7 @@ Top, bottom, left or right, picked from the bar menu (`󰏘` button or `Super+Ct
 
 While something plays, a mirrored cava visualizer runs behind the whole bar (attached layout).
 
-On **Left** or **Right**, the bar becomes a vertical sidebar: the left/top group stacks from the top, the right/bottom group stacks from the bottom, and the media notch sits in the free space between them. Panels open beside the sidebar, anchored to the component that was clicked. The lyrics ticker and full-width cava stay horizontal-only; the compact media notch is used instead.
+On **Left** or **Right**, the bar becomes a vertical sidebar with the same groups as top/bottom: the workspaces and music stack from the top, the launcher + clock sit in the middle, and the status group stacks from the bottom. It is identical on both edges. Panels open beside the sidebar, anchored to the component that was clicked. The full-width cava stays horizontal-only; the compact media notch is used instead.
 
 ### i3bar style
 
@@ -173,16 +171,18 @@ Most panels slide in from their edge, take keyboard focus, and close with `Esc`.
 - **Launcher / command palette / wallpaper picker** — a centered 800×560 popup used for both. `Super+D` opens the app launcher (usage-sorted); type `/` for the command palette: `/nix <pkg>` (search executables via nix-index and run with `comma`), `/calc <expr>` (copy the result), `/files <name>` (fd → open), `/windows <title>` (focus a Hyprland window), `/web <query>` (DuckDuckGo, or open a URL). `Tab` completes a command, `Enter` acts, `Esc` or clicking outside closes. `Super+W` opens the wallpaper picker (thumbnail grid of `~/wallpapers` and its subfolders, re-read every time it opens); **All** shows everything, the dropdown filters to one folder (`good`, `nixos`, `sketchy`, `human`, or **Uncategorized** for root-level images), and the search box narrows within the selection. `←` / `→` / `↑` / `↓` navigate, `Enter` applies.
 - **Music** — opens right under the music component in the bar. Title, artist, seek bar, controls on a live cava backdrop; dancing GIF or draggable vinyl; player picker (Auto or a pinned MPRIS player).
 - **Sticky notes** — a floating note you **drag anywhere** by its header (position remembered). Tabs, six paper colours, autosave to `~/.local/share/quickshell/notes.json` (outside the repo). Stays open while you use other panels. `Ctrl+N` new · `Ctrl+W` delete · `Ctrl+Tab` switch.
-- **Screen recorder** — full screen, a specific monitor, or a `slurp` region, with a **Sound** switch: laptop audio · laptop + mic · off. Uses [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/) (hardware encoding, 60 fps), records to `.mkv` so nothing is lost if it crashes, then remuxes to `.mp4` in `~/Videos/screen-recordings/`. Audio is encoded as **AAC** (`-C aac` for wf-recorder, `-k h264 -ac aac` for gpu-screen-recorder), so finished clips upload straight to X / Twitter. A watchdog saves and notifies if the recorder stalls; stop always works. Also `config/scripts/record.sh full|output NAME|region|stop|toggle|status`, log in `~/.cache/qs-record.log`. The `record-external.sh` / `record-laptop.sh` / `record-region.sh` shortcuts use `wf-recorder -C aac` too.
+- **Screen recorder** — full screen, a specific monitor, or a `slurp` region, with a **Sound** switch: laptop audio · laptop + mic · off. Uses [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/) (hardware encoding, 60 fps), records to `.mkv` so nothing is lost if it crashes, then remuxes to `.mp4` in `~/Videos/screen-recordings/`. Audio is encoded as **AAC** (`-k h264 -ac aac`), so finished clips upload straight to X / Twitter. A watchdog saves and notifies if the recorder stalls; stop always works. Also `config/scripts/record.sh full|output NAME|region|stop|toggle|status`, log in `~/.cache/qs-record.log`. The `Super+R` / `Super+Alt+R` / `Super+Ctrl+R` shortcuts call `record.sh` for external / laptop / region recording.
 - **Clipboard** — cliphist history with image thumbnails, emoji and kaomoji search.
 - **Notification center** — 50-item history and Do Not Disturb.
-- **Wi-Fi / Bluetooth** — connect with password; pair / connect / forget.
-- **Network usage** — live ↓ / ↑ totals, a 2-minute graph and the top apps / sites for **now** or **today** (`Tab` / `T` switches). The `NET` block in the i3 bar and the live ↓ speed next to the Wi-Fi icon open it (`Super+I`, or `qs ipc call net toggle`). It reads `/run/netmon/live.json` from a separate `netmon` root service (bandwhich + `resolvectl monitor`) that is **not** part of this repo; without that service the panel shows "netmon isn't running".
+- **Wi-Fi / Bluetooth** — connect with password; pair / connect / re-pair / forget. The Bluetooth panel refreshes live while open, shows the device type, battery and the actual connect failure ("Refused — switch device to BT", …) instead of a silent "Paired".
+- **Network usage** — live ↓ / ↑ totals, a 2-minute graph and the top apps / sites for **now** or **today** (`Tab` / `T` switches). Middle-click the network block in the bar, or the `NET` block in the i3 style, opens it (`Super+I`, or `qs ipc call net toggle`). It reads `/run/netmon/live.json` from a separate `netmon` root service (bandwhich + `resolvectl monitor`) that is **not** part of this repo; without that service the panel shows "netmon isn't running".
 - **Calendar** — AD and Bikram Sambat (BS 2000–2090, full BS ↔ AD conversion).
 - **Clock** — analog clock, timer, stopwatch with laps, alarms.
+- **Sound** — output/microphone picker with per-device volume and mute (right-click the volume notch). A 3.5 mm jack is a *port* on the analog card, not a separate PipeWire device, so the panel names the active port (`Ryzen HD Audio Contro… · Headphones`) and switches the icon. An **Applications** section lists apps currently playing audio — one row per app (all its streams/tabs move together) with volume slider, wheel ±5 %, and mute; the list scrolls when there are many apps.
 - **Equalizer** — 10 bands (32 Hz – 16 kHz, ±12 dB), presets, response curve; runs a PipeWire filter-chain (`scripts/eq.sh`).
 - **Workspace overview** — every occupied workspace with a live mini-map of its windows. Click a window to jump to it, **drag it onto another workspace (or `＋ new workspace`) to move it there**, `1`–`9` to switch.
 - **Screen time** — today's total, hourly chart, 7-day view with **previous-week navigation** (arrows, or the `this week` / `today` button to jump back), most-used apps. Counts time at the computer: pauses after 2 min without input or when locked, but **keeps counting while a video plays** (browser, mpv, VLC, Jellyfin…). Music alone doesn't count when you're idle. Days split at midnight. Data in `~/.local/share/quickshell/screentime.json`, 35 days kept.
+- **Wellbeing** — eye-break reminders in the battery/screen-time panel: remind every N minutes, look away for N seconds (5s steps, default 30s), chime with playback volume, and a top-of-screen break card with a Done button. Pauses and resets while idle or locked. Settings and current phase are saved in `state/wellbeing`.
 - **Bar menu** — every bar setting from the table above, plus theme previews.
 
 ### Recording for X / Twitter
@@ -197,21 +197,10 @@ ffmpeg -i in.mp4 -vf "pad=iw:ceil(iw*9/16/2)*2:0:(oh-ih)/2:black" -c:v libx264 -
 
 ## Lyrics & subtitles
 
-The music sits on the left of the bar; the free space up to the battery shows a **ticker** that keeps scrolling right → left, synced to playback. The line being sung/spoken is highlighted (pink for lyrics, teal for subtitles), upcoming lines are dimmed on the right, past ones fade out on the left. It follows pause and seek.
-
-| Playing                                       | Source                                                            | Speed       |
-| --------------------------------------------- | ----------------------------------------------------------------- | ----------- |
-| Songs — Spotify, YouTube (Music), mpv, mpd …  | synced lyrics from [LRCLIB](https://lrclib.net) (`assets/lyrics.py`) | ~1 s     |
-| Other YouTube videos in the browser           | the video's own captions via yt-dlp (`assets/subs.py`)            | ~20–30 s    |
-| Netflix / anime sites / local files           | nothing — those don't expose subtitles                            |             |
-
-`subs.py` finds the video by its title, retrieves captions anonymously by default, and tries YouTube clients that don't need a PO token (`web_embedded`, `tv`, `android_vr`) when the default one hides captions. It prefers captions made from the video's own audio, joins auto-caption word fragments into readable chunks, and retries on rate limits.
-
-- Language: the video's own language by default. `echo en > ~/.config/quickshell/subs-lang` prefers English (YouTube translation if needed); delete the file to go back.
-- Cache: `~/.cache/quickshell/{lyrics,subs}/` — rewatches are instant.
-- Debug: `SUBS_DEBUG=1 python3 ~/.config/quickshell/assets/subs.py x "<title>" "<channel>" <seconds> "<youtube-url>"`
-
----
+The bar no longer draws a lyrics ticker. The fetch scripts are still shipped for
+manual use: `assets/lyrics.py` (synced lyrics from [LRCLIB](https://lrclib.net))
+and `assets/subs.py` (YouTube captions via yt-dlp), with results cached in
+`~/.cache/quickshell/{lyrics,subs}/`.
 
 ### Optional browser cookies
 
@@ -227,6 +216,8 @@ Choose the directory containing `cookies.sqlite`, not the database file itself.
 This lets yt-dlp access that browser session and make authenticated requests.
 Delete or empty the setting file to return to anonymous requests. Cookies are
 optional; anonymous requests can still be rate limited or require login.
+
+---
 
 ## Pomodoro & focus mode
 
@@ -245,11 +236,11 @@ Pausing, stopping or reaching the break ends focus mode. `qs ipc call pomozen on
 
 ## Theming
 
-Colours come from official palettes defined once in `shell.qml` (`palettes`, exposed as `root.wal*`), mirrored by `Colors.qml`. `root.card(a)` / `root.hover(a)` give insets and hovers that work in both light and dark. With Catppuccin, both accents are pink (`#f5c2e7`), so the shell doesn't drift into mauve.
+Colours come from official palettes defined once in `shell.qml` (`palettes`, exposed as `root.wal*`), mirrored by `Colors.qml`. `root.card(a)` / `root.hover(a)` give insets and hovers that work in both light and dark. With Catppuccin, both accents are pink (`#f5c2e7`), so the shell doesn't drift into mauve. Other themes use their own accent pair: Rosé Pine iris/rose, Nord frost/frost-teal, Dracula purple/pink, Gruvbox orange/yellow, Tokyo Night blue/cyan.
 
 The rest of the desktop is Catppuccin Mocha Pink: GTK, SDDM, Plymouth, Spicetify, Zen, Starship, Yazi, rmpc, mpv, fzf. Hyprland runs `wal --theme catppuccin-mocha-pink` at startup for the pywal templates. The light/dark toggle also flips the desktop colour-scheme hint and the GTK3 theme via `config/scripts/theme.sh`.
 
-Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories in the picker (`good/`, `nixos/`, `sketchy/`, `human/`, …); images at the top level show up under **Uncategorized**. Picking one hands it to `hyprpaper` (animated GIFs play in place), links it as `~/wallpapers/current` and writes a blurred copy for hyprlock. `Super+W` opens the wallpaper picker; `Super+Shift+W` plays a shuffled queue across every folder. For a single category, run `~/.config/scripts/random-wallpaper.sh <category>` (e.g. `random-wallpaper.sh nixos`).
+Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories in the picker (`good/`, `nixos/`, `sketchy/`, `human/`, …); images at the top level show up under **Uncategorized**. Picking one hands it to `hyprpaper` (animated GIFs and WebPs play in place), links it as `~/wallpapers/current` and writes a plain lock-screen copy for hyprlock. `Super+W` opens the wallpaper picker; `Super+Shift+W` plays a shuffled queue across every folder. For a single category, run `~/.config/scripts/random-wallpaper.sh <category>` (e.g. `random-wallpaper.sh nixos`).
 
 ---
 
@@ -257,11 +248,11 @@ Wallpapers live in `~/wallpapers/`. Group them into subfolders to get categories
 
 Hyprland is pinned to the `v0.57.2` tag in `flake.nix`, and the whole config is Lua. `hyprland.lua` requires `monitors`, `env`, `execs`, `general`, `mocha`, `animations`, `gestures`, `keybinds`, `rules` and `extras` from `config/hypr/hyprland/`, with `peak` loaded last so it can override the base look.
 
-- **Peak look** — `peak.lua` sets gaps 4/8 and 10 px rounding, a **rotating Catppuccin gradient border** on the active window (pink → mauve → blue via a looping `borderangle` animation), a soft pink glow, and a faint shadow plus gentle dim (`inactive_opacity` 0.92) on inactive windows. Window pop-in is a little bouncier and the border / shadow / dim changes fade smoothly. Comment out `require("hyprland/peak")` in `hyprland.lua` to turn it off; the main knobs are `dim_strength`, `inactive_opacity`, the shadow `range` / colours and the `borderangle` speed.
-- **Base look** — the blur is kept, including the `drops` variant tuned through `decoration.blur.glass` (`refraction` 10, `roughness` 0.8) so kitty and the scratch terminal get animated rain-on-glass while opaque windows stay untouched; `blur.special` is on for the `Super+backtick` drop-down terminal. Wobbly windows (`decoration.wobble`) and the Material-style expressive / emphasized curves in `animations.lua` are also on.
+- **Peak look** — `peak.lua` sets zero gaps, no rounding and a solid **monochrome border** on the active window (white) with quiet grey on inactive windows, a neutral shadow, and gentle dim (`inactive_opacity` 0.92) on inactive windows. Comment out `require("hyprland/peak")` in `hyprland.lua` to turn it off; the main knobs are `dim_strength`, `inactive_opacity` and the shadow `range` / colours.
+- **Base look** — Blur is disabled globally (including Quickshell layers and the bar), and Kitty is fully opaque. Wobbly windows (`decoration.wobble`) are off, and animations are disabled in `animations.lua` (curves / leaves are kept inert for easy re-enable).
 - **Portals** — `programs.hyprland.portalPackage` comes from the Hyprland flake, so the compositor and its `xdg-desktop-portal-hyprland` always match. `xdg-desktop-portal-gtk` stays in `xdg.portal.extraPortals` for file pickers. Home Manager's Hyprland is disabled (`package = null`, `portalPackage = null`), leaving exactly one compositor and one matching portal.
 - **Monitors** — external only right now: `HDMI-A-1` 1920×1080@60, `eDP-1` disabled. Dual-screen (laptop at 144 Hz + HDMI side by side) and laptop-only layouts are kept commented in `monitors.lua`.
-- **Startup** — ssh-add, `hyprpaper` (built against hyprgraphics/hyprtoolkit ≥ 0.8.0, so GIF wallpapers animate), pywal, night light restore, hypridle, cliphist watchers, polkit agent, Quickshell.
+- **Startup** — ssh-add, `hyprpaper` (built against hyprgraphics/hyprtoolkit ≥ 0.9.0, so GIF and WebP wallpapers animate), pywal, night light restore, hypridle, cliphist watchers, polkit agent, Quickshell.
 - **Idle** — dim at 4 min, lock at 8 min, screen off at 8.5 min.
 - **Gestures** — 3-finger vertical: switch workspace · 3-finger horizontal: scroll-move · 4-finger pinch out / in: fullscreen on / off.
 - **Extras** — `extras.lua` adds a drop-down terminal scratchpad (`Super+backtick`), a general scratchpad (`Super+Z`), tabbed window groups (`Super+G`, `Super+period` / `Super+comma`), terminal swallow, a colour picker (`Super+Shift+C`) and a video-wallpaper toggle via `mpvpaper` (`Super+Alt+W`).
@@ -270,10 +261,10 @@ Hyprland is pinned to the `v0.57.2` tag in `flake.nix`, and the whole config is 
   - Picture-in-Picture: floating, pinned, aspect-locked, bottom-right at ¼ size
   - screen-sharing indicator: floating, pinned, bottom-centre · Telegram media viewer floats
   - idle inhibit for mpv / celluloid, YouTube in Zen, and fullscreen Zen
-  - no shadow on tiled windows, 4 px rounding on floating ones, square XWayland windows, JetBrains dialog fixes
+  - no shadow on tiled windows, square corners on all windows, square XWayland windows, JetBrains dialog fixes
   - dim behind polkit / keyring / file-picker dialogs
   - pomodoro-bomb pinned top-right without chrome; its blast overlay covers the whole monitor
-  - Quickshell layers: blur, alpha thresholds and no-anim rules for the bar, popups and notifications
+  - Quickshell layers: no-anim rules for popups, sidebar and notifications
 
 ---
 
@@ -353,7 +344,7 @@ qs ipc call record       menu | full | region | stop
 qs ipc call pomodoro     toggle | startPause | reset | skip
 qs ipc call pomozen      on | off | toggle
 qs ipc call bar          toggle | autohide | cycle | menu | nextstyle | floating
-qs ipc call bar          style <default|i3|enjoy> | position <top|bottom> | mode <shown|auto|hidden> | transparency <opaque|transparent|blur>
+qs ipc call bar          style <default|i3|enjoy> | position <top|bottom> | mode <shown|auto|hidden> | transparency <opaque|transparent>
 qs ipc call theme        toggle | next | set <mocha|rosepine|nord|dracula|gruvbox|tokyonight|mono>
 qs ipc call nightlight   toggle
 qs ipc call randomwallpaper apply "<path>"

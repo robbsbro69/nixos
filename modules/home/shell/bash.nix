@@ -6,6 +6,7 @@
       nrs = "sudo nixos-rebuild switch --impure --flake ~/nixos-dotfiles#nixos";
       nuprs = "nix flake update && sudo nixos-rebuild switch --impure --flake ~/nixos-dotfiles#nixos";
       gnrs = "git add . && git commit -m \"update\" && nrs";
+      rilfin-rebuild = "cd ~/nixos-dotfiles && nix flake update reel && nrs";
       ls = "eza --icons";
       ll = "eza -l --icons";
       ff = "fastfetch --logo \"$(find ~/.config/fastfetch/logo -type f | shuf -n 1)\" --logo-type kitty --logo-height 18";

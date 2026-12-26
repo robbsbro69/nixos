@@ -5,18 +5,15 @@
 }: {
   environment.systemPackages = with pkgs; [
     # core utils
-    vim
     git
     wget
     xdg-utils
 
     # wayland / display
-    grim
     slurp
     xwayland
     gammastep
     wlr-randr
-    wf-recorder
     wl-clipboard
 
     # audio / media
@@ -27,8 +24,6 @@
 
     # file management
     gvfs
-    mtpfs
-    jmtpfs
     libmtp
     usbutils
     thunar
@@ -69,6 +64,4 @@
 
     reel.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
-
-  programs.kdeconnect.enable = true;
 }

@@ -22,3 +22,8 @@ PomoZen 1.0 PomoZen.qml
 DiskPanel 1.0 DiskPanel.qml
 MemPanel 1.0 MemPanel.qml
 NetPanel 1.0 NetPanel.qml
+HeadphonePanel 1.0 HeadphonePanel.qml
+Wellbeing 1.0 Wellbeing.qml
+WellbeingOverlay 1.0 WellbeingOverlay.qml
+WbSwitch 1.0 WbSwitch.qml
+WbStep 1.0 WbStep.qml

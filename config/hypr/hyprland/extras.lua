@@ -9,8 +9,8 @@ hl.bind(mod .. " + grave", hl.dsp.workspace.toggle_special("term"), { descriptio
 hl.bind(mod .. " + Z", hl.dsp.workspace.toggle_special("magic"), { description = "Scratchpad: show / hide" })
 hl.bind(mod .. " + SHIFT + Z", hl.dsp.window.move({ workspace = "special:magic", follow = false }), { description = "Scratchpad: send window" })
 
-hl.workspace_rule({ workspace = "special:term", gaps_out = 40 })
-hl.workspace_rule({ workspace = "special:magic", gaps_out = 30 })
+hl.workspace_rule({ workspace = "special:term", gaps_out = 0 })
+hl.workspace_rule({ workspace = "special:magic", gaps_out = 0 })
 hl.window_rule({ match = { class = "^(scratch-term)$" }, float = true })
 hl.window_rule({ match = { class = "^(scratch-term)$" }, size = "monitor_w*0.7 monitor_h*0.6" })
 hl.window_rule({ match = { class = "^(scratch-term)$" }, center = true })
@@ -24,13 +24,13 @@ hl.bind(mod .. " + CTRL + G", hl.dsp.group.lock({ action = "toggle" }), { descri
 -- moving a window (SUPER+SHIFT+HJKL) onto a group puts it in as a new tab
 hl.config({
 	group = {
-		["col.border_active"] = "rgba(f5c2e7ee)",
-		["col.border_inactive"] = "rgba(585b70aa)",
+		["col.border_active"] = "rgba(ffffffcc)",
+		["col.border_inactive"] = "rgba(666666aa)",
 		groupbar = {
 			font_size = 11,
 			height = 16,
-			["col.active"] = "rgba(f5c2e7cc)",
-			["col.inactive"] = "rgba(313244cc)",
+			["col.active"] = "rgba(ffffffcc)",
+			["col.inactive"] = "rgba(666666cc)",
 		},
 	},
 })

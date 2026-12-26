@@ -12,8 +12,7 @@ hl.on("hyprland.start", function()
 		"systemctl --user start hypridle || pidof hypridle >/dev/null || hypridle",
 		"wl-paste --type text --watch cliphist -max-items 1000000 store",
 		"wl-paste --type image --watch cliphist -max-items 1000000 store",
-		"polkit-agent",  -- hyprpolkitagent (falls back to polkit-gnome)
-		"kdeconnect-indicator",
+		"polkit-agent",  -- hyprpolkitagent
 		"systemctl --user start blueman-applet",  -- persistent BlueZ pairing agent
 		"systemctl --user restart quickshell",   -- supervised (Restart=always)
 	}

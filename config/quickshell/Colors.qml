@@ -8,11 +8,12 @@ import QtQuick
 QtObject {
 	readonly property bool light: UIState.lightMode
 	readonly property var p: UIState.pal
+	readonly property var acc: UIState.accents
 
 	readonly property color bg:      p ? p.bg      : (light ? "#eff1f5" : "#1e1e2e")
 	readonly property color fg:      p ? p.fg      : (light ? "#4c4f69" : "#cdd6f4")
-	readonly property color accent:  p ? p.pink    : (light ? "#ea76cb" : "#f5c2e7")
-	readonly property color accent2: p ? p.mauve   : (light ? "#8839ef" : "#cba6f7")
+	readonly property color accent:  acc ? acc.a   : (p ? p.pink : (light ? "#ea76cb" : "#f5c2e7"))
+	readonly property color accent2: acc ? acc.b   : (p ? p.mauve : (light ? "#8839ef" : "#cba6f7"))
 	readonly property color green:   p ? p.green   : (light ? "#40a02b" : "#a6e3a1")
 	readonly property color red:     p ? p.red     : (light ? "#d20f39" : "#f38ba8")
 	readonly property color yellow:  p ? p.yellow  : (light ? "#df8e1d" : "#f9e2af")

@@ -25,7 +25,15 @@ PanelWindow {
 	}
 	// remember where it was opened from (i3 style), so it doesn't follow later clicks
 	property real popC: -1
-	Connections { target: root; function onBtVisibleChanged() { if (root.btVisible) popC = root.i3PopCenter } }
+	Connections { target: root; function onBtVisibleChanged() { if (root.btVisible) popC = root.popAnchor() } }
+	// BlueZ device-class → Nerd Font glyph (falls back to the connection state icon)
+	function btDevIcon(kind, connected) {
+		if (kind === "input-keyboard") return "󰌌"
+		if (kind === "input-mouse") return "󰍽"
+		if (kind === "audio-headset" || kind === "audio-card") return "󰋋"
+		if (kind === "phone") return "󰏲"
+		return connected ? "󰂱" : "󰂲"
+	}
 	implicitHeight: 460
     	implicitWidth: 320
     	color: "transparent"
@@ -147,7 +155,7 @@ border.width: 1
                                 				anchors.rightMargin: 10
                                 				spacing: 10
 								Text {
-									text: modelData.connected ? "󰂱" : "󰂲"
+									text: btPanel.btDevIcon(modelData.icon, modelData.connected)
                                     					color: modelData.connected ? root.walColor2 : root.walColor8
                                     					font.pixelSize: 18
                                     					font.family: "JetBrainsMono Nerd Font"
@@ -168,11 +176,15 @@ border.width: 1
 										text: {
 											if (root.btConnectingMAC === modelData.mac) return "Connecting..."
 											if (modelData.connected) return "Connected"
+											var err = root.btErrors[modelData.mac]
+											if (err) return err
 											return "Paired"
 										}
-										color: root.walColor8
+										color: (!modelData.connected && root.btErrors[modelData.mac]) ? root.walColor1 : root.walColor8
 										font.pixelSize: 9
 										font.family: "JetBrainsMono Nerd Font"
+										elide: Text.ElideRight
+										Layout.fillWidth: true
 									}
 								}
 								Text {
@@ -219,6 +231,27 @@ border.width: 1
 											else
                                                 					root.connectBt(modelData.mac)
 										}
+									}
+								}
+								Rectangle {
+									visible: !modelData.connected && (btPairedMa.containsMouse || !!root.btErrors[modelData.mac])
+									width: 28
+									height: 28
+									radius: 8
+									color: btRepairMa.containsMouse ? root.hover(0.1) : "transparent"
+									Text {
+										anchors.centerIn: parent
+										text: "󰑓"
+										color: root.walColor5
+										font.pixelSize: 12
+										font.family: "JetBrainsMono Nerd Font"
+									}
+									MouseArea {
+										id: btRepairMa
+										anchors.fill: parent
+										hoverEnabled: true
+										cursorShape: Qt.PointingHandCursor
+										onClicked: root.repairBt(modelData.mac)
 									}
 								}
 								Rectangle {

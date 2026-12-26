@@ -85,7 +85,7 @@ cpu_pct, cores = cpu_usage(detail)
 # Report whichever GPU is actually working: the external HDMI is wired to the
 # dGPU, the laptop panel to the iGPU. Prefer NVIDIA when it drives a display or
 # is busier, else fall back to the AMD iGPU.
-nv = nvidia_stats()
+nv = nvidia_stats() if detail else None
 amd_pct = int(read(gpu_hw + "/device/gpu_busy_percent") or 0) if gpu_hw else 0
 if nv and (nv["driving"] or nv["pct"] > amd_pct):
     gpu_pct, gpu_temp = nv["pct"], nv["temp"]

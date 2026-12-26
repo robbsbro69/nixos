@@ -64,7 +64,7 @@ def disk(d):
 # never offer to kill these — the desktop would break or log you out
 PROTECTED = {"systemd", "Hyprland", ".Hyprland-wrapp", "quickshell", ".quickshell-wra", "Xwayland", "dbus-daemon",
              "dbus-broker", "dbus-broker-lau", "pipewire", "wireplumber", "pipewire-pulse", "sddm", "login", "bash",
-             "sshd", "NetworkManager", "polkitd", "systemd-journal", "systemd-logind", "kdeconnectd",
+             "sshd", "NetworkManager", "polkitd", "systemd-journal", "systemd-logind",
              "xdg-desktop-por", "xdg-desktop-portal", "xdg-document-p", "xdg-permission-"}
 
 
@@ -108,7 +108,10 @@ def mem():
             continue
         # group an app's helper processes by its program file (Zen's "Isolated Web Co" tabs → zen)
         try:
-            exe = os.path.basename(os.readlink(f"/proc/{pid}/exe"))
+            exe = os.readlink(f"/proc/{pid}/exe")
+            if exe.endswith(" (deleted)"):
+                exe = exe[: -len(" (deleted)")]
+            exe = os.path.basename(exe)
         except OSError:
             exe = ""
         e = clean(exe)

@@ -7,6 +7,8 @@
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
+  "autosave": "on_focus_change",
+  "disable_ai": true,
   "icon_theme": {
     "mode": "dark",
     "light": "Zed (Default)",
@@ -17,6 +19,6 @@
   "theme": {
     "mode": "dark",
     "light": "Ayu Light",
-    "dark": "Ayu Dark",
+    "dark": "Catppuccin Mocha",
   },
 }

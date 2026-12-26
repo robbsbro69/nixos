@@ -25,7 +25,7 @@ PanelWindow {
 		right: root.barVertical && root.barPosition === "right" ? (root.diskPanelVisible ? root.sideOpenX() : root.sideClosedX(implicitWidth)) : (typeof root.popRightAt === "function" ? root.popRightAt(popC, implicitWidth, screen) : root.popRight(implicitWidth, screen)) + root.barInsetRight
 	}
 	property real popC: -1
-	Connections { target: root; function onDiskPanelVisibleChanged() { if (root.diskPanelVisible) { dp.popC = root.i3PopCenter ?? -1; dp.opened() } } }
+	Connections { target: root; function onDiskPanelVisibleChanged() { if (root.diskPanelVisible) { dp.popC = root.popAnchor() ?? -1; dp.opened() } } }
 	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	implicitWidth: 360

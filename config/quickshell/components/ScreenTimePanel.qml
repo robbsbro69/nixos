@@ -48,6 +48,8 @@ PanelWindow {
 	property string battery: ""
 	property int metric: 0        // 0 = active, 1 = open
 	property bool expanded: false
+	property var wellbeing: null
+	property bool wbExpanded: false
 	readonly property int collapsedCount: 5
 
 	readonly property var palette: [root.walColor5, root.walColor13, root.walColor2, root.walColor4,
@@ -254,6 +256,219 @@ PanelWindow {
 						color: root.walColor4
 						font.pixelSize: 9
 						font.family: "JetBrainsMono Nerd Font"
+					}
+				}
+
+				// ── Wellbeing (eye-break reminders) ────────────────────
+				Rectangle {
+					id: wbCard
+					Layout.fillWidth: true
+					Layout.preferredHeight: wbCol.implicitHeight + 16
+					radius: 12
+					color: root.card(0.35)
+					readonly property var wb: stPanel.wellbeing
+
+					ColumnLayout {
+						id: wbCol
+						anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+						spacing: 8
+
+						RowLayout {
+							Layout.fillWidth: true
+							spacing: 8
+							Item {
+								Layout.fillWidth: true
+								implicitHeight: wbHead.implicitHeight
+								RowLayout {
+									id: wbHead
+									anchors.fill: parent
+									spacing: 8
+									Text {
+										text: "󰈈"
+										color: root.walColor2
+										font.pixelSize: 16
+										font.family: "JetBrainsMono Nerd Font"
+									}
+									Text {
+										text: "Wellbeing"
+										color: root.walForeground
+										font.pixelSize: 12
+										font.bold: true
+										font.family: "JetBrainsMono Nerd Font"
+									}
+									Text {
+										Layout.fillWidth: true
+										text: wbCard.wb ? wbCard.wb.statusText : "…"
+										color: root.walColor8
+										font.pixelSize: 10
+										font.family: "JetBrainsMono Nerd Font"
+										elide: Text.ElideRight
+									}
+								}
+								MouseArea {
+									anchors.fill: parent
+									cursorShape: Qt.PointingHandCursor
+									onClicked: stPanel.wbExpanded = !stPanel.wbExpanded
+								}
+							}
+							WbSwitch {
+								checked: wbCard.wb ? wbCard.wb.active : false
+								onToggled: if (wbCard.wb) wbCard.wb.active = !wbCard.wb.active
+							}
+							Text {
+								text: stPanel.wbExpanded ? "󰅃" : "󰅀"
+								color: root.walColor8
+								font.pixelSize: 12
+								font.family: "JetBrainsMono Nerd Font"
+								MouseArea {
+									anchors.fill: parent
+									anchors.margins: -6
+									cursorShape: Qt.PointingHandCursor
+									onClicked: stPanel.wbExpanded = !stPanel.wbExpanded
+								}
+							}
+						}
+
+						RowLayout {
+							visible: stPanel.wbExpanded
+							Layout.fillWidth: true
+							spacing: 6
+							WbStep {
+								label: "Remind every"
+								value: wbCard.wb ? wbCard.wb.everyMin : 20
+								accent: root.walColor2
+								onStep: function(d) { if (wbCard.wb) wbCard.wb.adjust("every", d) }
+							}
+							WbStep {
+								label: "Look away"
+								value: wbCard.wb ? wbCard.wb.breakSec : 30
+								display: wbCard.wb ? wbCard.wb.fmtSecs(wbCard.wb.breakSec) : "30s"
+								accent: root.walColor4
+								onStep: function(d) { if (wbCard.wb) wbCard.wb.adjust("break", d * 5) }
+							}
+						}
+
+						ColumnLayout {
+							visible: stPanel.wbExpanded
+							Layout.fillWidth: true
+							spacing: 8
+
+							RowLayout {
+								Layout.fillWidth: true
+								spacing: 8
+								WbSwitch {
+									checked: wbCard.wb ? wbCard.wb.soundOn : true
+									onToggled: if (wbCard.wb) wbCard.wb.soundOn = !wbCard.wb.soundOn
+								}
+								Text {
+									text: "Sound"
+									color: root.walForeground
+									font.pixelSize: 11
+									font.family: "JetBrainsMono Nerd Font"
+								}
+								Item { Layout.fillWidth: true }
+								Rectangle {
+									implicitWidth: testTxt.implicitWidth + 16
+									implicitHeight: 22
+									radius: 8
+									color: testMa.containsMouse ? root.hover(0.5) : root.card(0.35)
+									Text {
+										id: testTxt
+										anchors.centerIn: parent
+										text: "󰓃  Test"
+										color: root.walColor13
+										font.pixelSize: 10
+										font.family: "JetBrainsMono Nerd Font"
+									}
+									MouseArea {
+										id: testMa
+										anchors.fill: parent
+										hoverEnabled: true
+										cursorShape: Qt.PointingHandCursor
+										onClicked: if (wbCard.wb) wbCard.wb.testSound()
+									}
+								}
+								Rectangle {
+									visible: wbCard.wb ? wbCard.wb.active : false
+									implicitWidth: wbNowTxt.implicitWidth + 16
+									implicitHeight: 22
+									radius: 8
+									color: wbNowMa.containsMouse ? root.hover(0.5)
+										: Qt.rgba(root.walColor2.r, root.walColor2.g, root.walColor2.b, 0.18)
+									Text {
+										id: wbNowTxt
+										anchors.centerIn: parent
+										text: "󰔟  Break now"
+										color: root.walColor2
+										font.pixelSize: 10
+										font.bold: true
+										font.family: "JetBrainsMono Nerd Font"
+									}
+									MouseArea {
+										id: wbNowMa
+										anchors.fill: parent
+										hoverEnabled: true
+										cursorShape: Qt.PointingHandCursor
+										onClicked: if (wbCard.wb) wbCard.wb.breakNow()
+									}
+								}
+							}
+
+							RowLayout {
+								Layout.fillWidth: true
+								spacing: 8
+								Text {
+									readonly property int vol: wbCard.wb ? wbCard.wb.volume : 50
+									text: vol <= 0 ? "󰝟" : (vol < 50 ? "󰖀" : "󰕾")
+									color: root.walColor8
+									font.pixelSize: 13
+									font.family: "JetBrainsMono Nerd Font"
+								}
+								Rectangle {
+									id: wbVolSlider
+									Layout.fillWidth: true
+									Layout.preferredHeight: 8
+									radius: 4
+									color: root.card(0.4)
+									readonly property real vol: wbCard.wb ? wbCard.wb.volume : 50
+									Rectangle {
+										width: parent.width * wbVolSlider.vol / 100
+										height: parent.height
+										radius: 4
+										color: root.walColor13
+									}
+									Rectangle {
+										x: Math.max(0, Math.min(parent.width - width, parent.width * wbVolSlider.vol / 100 - width / 2))
+										anchors.verticalCenter: parent.verticalCenter
+										width: 12
+										height: 12
+										radius: 6
+										color: root.walForeground
+										border.width: 2
+										border.color: root.walColor13
+									}
+									MouseArea {
+										anchors.fill: parent
+										anchors.topMargin: -8
+										anchors.bottomMargin: -8
+										cursorShape: Qt.PointingHandCursor
+										onPressed: function(mouse) { if (wbCard.wb) wbCard.wb.setVolume(mouse.x / width * 100) }
+										onPositionChanged: function(mouse) { if (pressed && wbCard.wb) wbCard.wb.setVolume(mouse.x / width * 100) }
+										onWheel: function(wheel) {
+											if (wbCard.wb) wbCard.wb.setVolume(wbCard.wb.volume + (wheel.angleDelta.y > 0 ? 5 : -5))
+										}
+									}
+								}
+								Text {
+									Layout.preferredWidth: 34
+									horizontalAlignment: Text.AlignRight
+									text: (wbCard.wb ? wbCard.wb.volume : 50) + "%"
+									color: root.walColor8
+									font.pixelSize: 10
+									font.family: "JetBrainsMono Nerd Font"
+								}
+							}
+						}
 					}
 				}
 
@@ -626,4 +841,5 @@ PanelWindow {
 		interval: 100
 		onTriggered: stPanel.WlrLayershell.keyboardFocus = WlrKeyboardFocus.OnDemand
 	}
+
 }

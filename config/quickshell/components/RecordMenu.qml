@@ -6,7 +6,7 @@ import QtQuick.Layouts
 
 // RecordMenu.qml — screen recorder picker, opened from the bar's record notch.
 // Focused monitor / a specific output (laptop or external) / a slurp region.
-// Recording itself runs through ~/.config/scripts/record.sh (wf-recorder).
+// Recording itself runs through ~/.config/scripts/record.sh (gpu-screen-recorder).
 
 PanelWindow {
 	id: recMenu
@@ -27,7 +27,7 @@ PanelWindow {
 	}
 	// remember where it was opened from (i3 style), so it doesn't follow later clicks
 	property real popC: -1
-	Connections { target: root; function onRecordMenuVisibleChanged() { if (root.recordMenuVisible) popC = root.i3PopCenter } }
+	Connections { target: root; function onRecordMenuVisibleChanged() { if (root.recordMenuVisible) popC = root.popAnchor() } }
 	Behavior on margins.left { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	Behavior on margins.right { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
 	implicitWidth: 300

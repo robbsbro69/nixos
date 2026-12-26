@@ -1,0 +1,46 @@
+--- /dev/null
++++ b/fs/proc/alpha.c
+@@ -0,0 +1,33 @@
++// SPDX-License-Identifier: GPL-2.0
++
++#include <linux/errno.h>
++#include <linux/init.h>
++#include <linux/proc_fs.h>
++#include <linux/seq_file.h>
++
++#include "internal.h"
++
++static int alpha_proc_show(struct seq_file *m, void *v)
++{
++    seq_puts(m, "ALPHA KERNEL LAB\n");
++    seq_puts(m, "Developer: Alpha\n");
++    seq_puts(m, "Kernel: 6.18.66\n");
++    seq_puts(m, "Debug Mode: Enabled\n");
++
++    return 0;
++}
++
++static int __init proc_alpha_init(void)
++{
++    struct proc_dir_entry *pde;
++
++    pde = proc_create_single("alpha", 0, NULL, alpha_proc_show);
++    if (!pde)
++        return -ENOMEM;
++
++    pde_make_permanent(pde);
++
++    return 0;
++}
++
++fs_initcall(proc_alpha_init);
+--- a/fs/proc/Makefile
++++ b/fs/proc/Makefile
+@@ -23,6 +23,7 @@
+ proc-y	+= uptime.o
+ proc-y	+= util.o
+ proc-y	+= version.o
++proc-y  += alpha.o
+ proc-y	+= softirqs.o
+ proc-y	+= namespaces.o
+ proc-y	+= self.o

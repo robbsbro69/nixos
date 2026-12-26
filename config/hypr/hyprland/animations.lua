@@ -1,5 +1,9 @@
 -- ~/.config/hypr/hyprland/animations.lua
 
+-- Animations are disabled globally; the curves and leaves below are kept for
+-- reference and take no effect until this flag is turned back on.
+hl.config({ animations = { enabled = false } })
+
 -- ── Curves ────────────────────────────────────────────────────
 hl.curve("expressiveFastSpatial", {
 	type = "bezier",
